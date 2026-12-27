@@ -20,6 +20,7 @@ import {
   confirmFocus,
   deleteThread,
   describeAction,
+  awaitingReply,
   fetchThread,
   fetchThreads,
   handsTouched,
@@ -438,10 +439,13 @@ function CoachChat({
    * settles. See lib/liveTurn.ts for why the stream is not simply moved.
    */
   const turnSource = useTurnSource()
+  /** The other window said its turn ended: a question left unanswered was stopped, not pending. */
+  const over = useRef(false)
   const elsewhere = useLiveTurn(
     turnSource,
     scope,
     useCallback(() => {
+      over.current = true
       void fetchThread(scope).then(setEntries).catch(() => {})
       refreshThreads()
     }, [scope, refreshThreads])
@@ -453,9 +457,43 @@ function CoachChat({
     if (liveElsewhere) void fetchThread(scope).then(setEntries).catch(() => {})
   }, [liveElsewhere, scope])
 
+  /**
+   * An answer nobody on this machine is streaming any more, still being written
+   * on the server: he popped the coach out, or reloaded, just after asking. The
+   * thread is read every few seconds until it is there.
+   */
+  const waiting =
+    loaded && !busy && !streaming && !elsewhere && !error && !over.current && awaitingReply(entries, Date.now())
+  useEffect(() => {
+    if (!waiting) return
+    let alive = true
+    let timer = 0
+    const look = async () => {
+      const turns = await fetchThread(scope).catch(() => null)
+      if (!alive) return
+      if (turns && turns.at(-1)?.role === 'assistant') {
+        setEntries(turns)
+        refreshThreads()
+        afterCoachTurn()
+        return
+      }
+      if (turns && !awaitingReply(turns, Date.now())) {
+        setError('That answer never arrived. Ask it again.')
+        return
+      }
+      timer = window.setTimeout(look, 4000)
+    }
+    timer = window.setTimeout(look, 3000)
+    return () => {
+      alive = false
+      window.clearTimeout(timer)
+    }
+  }, [waiting, scope, refreshThreads])
+
 
   useEffect(() => {
     let alive = true
+    over.current = false
     setLoaded(false)
     setError(null)
     setProposal(null)
@@ -1055,7 +1093,7 @@ function CoachChat({
             )
           })}
 
-          {(busy || streaming || elsewhere) && (
+          {(busy || streaming || elsewhere || waiting) && (
             <div className={`cx-msg cx-coach${liveText ? ' cx-live' : ''}`}>
               {elsewhere && !busy && (
                 <div className="cx-elsewhere">

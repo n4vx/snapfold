@@ -93,6 +93,10 @@ async function postAccount(body: object): Promise<{ ok: true } | { ok: false; er
 export const connectKey = (provider: Provider, key: string) => postAccount({ action: 'set-key', provider, key })
 export const removeKey = () => postAccount({ action: 'remove-key' })
 
+/** "Report a bug": the words, and what the page knows about where he was. */
+export const reportBug = (r: { text: string; page: string; hand: string | null; version: string; browser: string }) =>
+  postAccount({ action: 'report-bug', ...r })
+
 /** For `useAccount` (./useAccount.ts), which lives apart so this file stays free of React. */
 export function subscribeAccount(fn: () => void) {
   listeners.add(fn)

@@ -13,12 +13,38 @@
 .acct-page { display: flex; flex-direction: column; gap: 16px; max-width: 720px; }
 .acct-page p { color: var(--ink-2); line-height: 1.6; max-width: 62ch; }
 .acct-state { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.acct-where { background: var(--surface-solid); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
-.acct-where dt { font-size: 10.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-3); }
-.acct-where dd { margin: 2px 0 10px; font-family: var(--font-mono, monospace); font-size: 12.5px; color: var(--ink); word-break: break-all; }
-.acct-where dd:last-child { margin-bottom: 0; }
 .acct-empty { max-width: 520px; margin: 48px auto; display: flex; flex-direction: column; gap: 14px; }
 .topbar-email { color: var(--ink-3); font-size: 12px; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Upload: the drop box, then where to find the folder. */
+.up-box {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  min-height: 170px; padding: 24px 16px; text-align: center;
+  background: var(--surface-solid); border: 2px dashed var(--border-strong); border-radius: 15px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.up-box.over { border-color: var(--gold); background: var(--active); }
+.acct-page .up-title { font: 700 18px var(--font-display); letter-spacing: -0.4px; color: var(--ink); margin: 0; }
+.up-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.up-app {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px; text-align: left;
+  background: var(--active); border: 1px solid var(--gold); border-radius: 15px; color: var(--ink-2); font-size: 13.5px;
+}
+.acct-page .up-app p { margin: 0; }
+.acct-page .up-app a.btn { color: var(--ink-on-accent); margin: 0; text-decoration: none; }
+.up-app ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 7px; line-height: 1.5; }
+.acct-page .up-or { margin: 6px 0 -4px; color: var(--ink); font-weight: 650; text-align: left; }
+.up-steps { display: flex; flex-direction: column; gap: 10px; text-align: left; color: var(--ink-2); font-size: 13.5px; }
+.up-steps-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; color: var(--ink); }
+.up-steps ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 9px; line-height: 1.5; }
+.acct-page .up-steps p { margin: 0; }
+.up-path { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.up-path code {
+  flex: 1 1 220px; min-width: 0; padding: 8px 11px; overflow-wrap: anywhere; user-select: all;
+  background: var(--surface-solid); border: 1px solid var(--border); border-radius: 8px;
+  font: 12.5px var(--font-mono, monospace); color: var(--ink);
+}
+.acct-page .up-cap { padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px; color: var(--ink); }
 
 /* The empty-account screen has no top bar, so it carries its own way out. */
 .setup-account {
@@ -29,6 +55,10 @@
   gap: 8px;
   align-items: center;
 }
+
+/* Its content can be taller than the window: grow, rather than run off the top. */
+.loading-screen.setup { height: auto; min-height: 80vh; padding: 64px 16px 32px; }
+.loading-screen.setup .up-steps .btn, .loading-screen.setup .up-buttons .btn { margin-top: 0; }
 
 /* ——— Settings, per the full-app design. Prefixed st-. ——— */
 .st { max-width: 1280px; margin: 0 auto; padding: 8px 8px 24px; }
@@ -47,7 +77,7 @@
 .st-card h4 { font: 650 16px var(--font-display); color: var(--ink); }
 .st-card p { color: var(--ink-2); font-size: 13px; line-height: 1.65; margin: 5px 0 9px; max-width: 62ch; }
 .st-card a { color: var(--accent); }
-.st-sub { margin-top: 18px; }
+.st-sub { margin: 18px 0 12px; }
 
 .st-appearance { display: grid; grid-template-columns: 1fr 0.95fr; gap: 28px; align-items: center; margin: 14px 0 22px; }
 .st-themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 18px; }
@@ -125,3 +155,8 @@
 .st-seg button:focus-visible { outline: 2px solid var(--accent-edge); outline-offset: -2px; }
 /* Coach connection → Dictation language: a row under the key, in the coach's card. */
 .st-dictation { margin-top: 18px; flex-wrap: wrap; }
+
+/* "Report a bug" (components/ReportBug.tsx), inside a Drawer, and its link in Settings. */
+.bug { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; padding-bottom: 24px; }
+.bug textarea { width: 100%; min-height: 150px; resize: vertical; line-height: 1.5; font-family: inherit; }
+.st-link { background: none; border: 0; padding: 0; font: inherit; color: var(--gold); text-decoration: underline; cursor: pointer; }

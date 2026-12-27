@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { HistoryData } from './lib/types'
-import { hrefFor, navClick, parseHash, screenKey, TABS, wantsCoachDock, type Tab } from './lib/nav'
+import { hrefFor, isSettings, navClick, parseHash, SETTINGS_HREF, screenKey, TABS, wantsCoachDock, type Tab } from './lib/nav'
 import { fetchHistory, LockedError, useAnalysisStatus } from './lib/api'
 import Front from './views/Front'
 import Upload from './components/Upload'
 import Settings from './views/Settings'
+import ReportBug from './components/ReportBug'
 import { loadAccount, resetAccount } from './lib/account'
 import { useAccount } from './lib/useAccount'
 import './styles/account.css'
@@ -43,7 +44,8 @@ export default function App() {
   const initial = useMemo(() => {
     const s = parseHash()
     const bare = !window.location.hash.replace(/^#\/?/, '').split('?')[0]
-    return bare ? { ...s, tab: savedHome() as Tab } : s
+    // Settings opened straight from its address has no tab under it: home.
+    return bare || isSettings() ? { ...s, tab: savedHome() as Tab } : s
   }, [])
   const [data, setData] = useState<HistoryData | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -55,7 +57,7 @@ export default function App() {
   const [locked, setLocked] = useState(false)
   const [logoutFailed, setLogoutFailed] = useState(false)
   const acct = useAccount()
-  const [settings, setSettings] = useState(false)
+  const [settings, setSettings] = useState(() => isSettings())
   const [tab, setTab] = useState<Tab>(initial.tab)
   const [focus, setFocus] = useState<{ id: string; step: number; n: number } | null>(
     initial.tab === 'replayer' && initial.item
@@ -143,33 +145,9 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false)
   /** Set from /api/data: only the hosted server reports it. */
   const hostedRef = useRef(false)
-  /**
-   * What Refresh means depends on who is serving.
-   *
-   * Locally the server has the Winamax folder on its own disk and is already
-   * watching it, so refreshing is just re-reading. Hosted, nothing is watching
-   * anything — the folder is on this machine and the server is not — so the same
-   * button first sends whatever the folder has that the server does not, and then
-   * re-reads. Same button, same word, more work behind it.
-   */
-  const [syncNote, setSyncNote] = useState<string | null>(null)
   const reload = useCallback(async () => {
     setRefreshing(true)
     try {
-      if (hostedRef.current) {
-        try {
-          const { savedFolder, syncFolder } = await import('./lib/importer')
-          const handle = await savedFolder()
-          if (handle) {
-            const r = await syncFolder(handle)
-            setSyncNote(r.sent ? `${r.sent} file(s) sent · ${r.hands ?? '?'} hands` : r.note ?? null)
-          }
-        } catch (e) {
-          // A failed sync must not cost him the refresh: the hands already up
-          // there are still worth showing, and the reason is worth saying.
-          setSyncNote(String(e instanceof Error ? e.message : e))
-        }
-      }
       const d = await fetchHistory()
       setData(d)
       hostedRef.current = !!(d as { hosted?: boolean }).hosted
@@ -185,41 +163,6 @@ export default function App() {
   useEffect(() => {
     void reload()
   }, [reload])
-
-  /**
-   * Whether to offer the folder picker.
-   *
-   * Hosted, in a Chromium browser (nothing else can keep a directory handle), and
-   * no folder chosen yet. Checked after each load rather than once, because
-   * linking one has to make the button go away.
-   */
-  const [needsFolder, setNeedsFolder] = useState(false)
-  useEffect(() => {
-    if (!data) return
-    void (async () => {
-      if (!hostedRef.current) return setNeedsFolder(false)
-      const { canPick, savedFolder } = await import('./lib/importer')
-      setNeedsFolder(canPick && !(await savedFolder()))
-    })()
-  }, [data])
-
-  /** Choosing the folder needs a click of its own — browsers require the gesture. */
-  const linkFolder = useCallback(async () => {
-    const { pickFolder, syncFolder } = await import('./lib/importer')
-    try {
-      const handle = await pickFolder()
-      if (!handle) return
-      setNeedsFolder(false)
-      setRefreshing(true)
-      const r = await syncFolder(handle)
-      setSyncNote(r.sent ? `${r.sent} file(s) sent · ${r.hands ?? '?'} hands` : r.note ?? null)
-      setData(await fetchHistory())
-    } catch (e) {
-      setSyncNote(String(e instanceof Error ? e.message : e))
-    } finally {
-      setRefreshing(false)
-    }
-  }, [])
 
   /**
    * Pick up hands played while the app is open.
@@ -249,6 +192,7 @@ export default function App() {
   // write an entry for a place the browser already went to.
   const popping = useRef(false)
   const lastUrl = useRef<string | null>(null)
+  const lastSettings = useRef(settings)
   const lastNav = useRef({ tab: initial.tab, game: initial.game, scope: initial.scope, item: initial.item })
 
   // Keep the URL in sync so a refresh lands exactly where you are — and, unlike
@@ -269,7 +213,7 @@ export default function App() {
       item: tab === 'lessons' ? lessonId : tab === 'quiz' ? quizTopic : tab === 'report' ? reportItem : replayPos.id,
       step: replayPos.step,
     }
-    const url = hrefFor(here)
+    const url = settings ? SETTINGS_HREF : hrefFor(here)
     const prev = lastNav.current
     // A view that arrives empty and then picks its own default — the replayer
     // landing on a hand when you click the tab — is settling in, not navigating.
@@ -278,7 +222,10 @@ export default function App() {
     // Not on the report: its item only ever moves on a click (opening the
     // close calls), which is a place Back should return from.
     const settling = here.tab !== 'report' && prev.tab === here.tab && prev.scope === here.scope && !prev.item && !!here.item
-    const sameScreen = screenKey(here) === screenKey(prev) || settling
+    const wasSettings = lastSettings.current
+    lastSettings.current = settings
+    // Opening or leaving Settings is always a step Back can undo.
+    const sameScreen = settings === wasSettings && (screenKey(here) === screenKey(prev) || settling)
     lastNav.current = { tab: here.tab, game: here.game, scope: here.scope, item: here.item }
     const fromBrowser = popping.current
     popping.current = false
@@ -289,14 +236,17 @@ export default function App() {
     // one. Otherwise Back would walk you through the hand one street at a time.
     if (sameScreen) history.replaceState(null, '', url)
     else history.pushState(null, '', url)
-  }, [inside, tab, game, scope, replayPos, lessonId, quizTopic, reportItem])
+  }, [inside, settings, tab, game, scope, replayPos, lessonId, quizTopic, reportItem])
 
   // Back / Forward. Without this the address bar would move and the app would
   // sit still, which is worse than not moving at all.
   useEffect(() => {
     const onPop = () => {
-      const s = parseHash()
       popping.current = true
+      // The tab under Settings stays as it was, so closing it goes back there.
+      if (isSettings()) return setSettings(true)
+      setSettings(false)
+      const s = parseHash()
       setTab(s.tab)
       // Null only when the address carries no game, which is the pre-switch
       // shape of every old link. Keeping the current one beats resetting to a
@@ -342,6 +292,8 @@ export default function App() {
   )
   usePublishViewedHand(viewedHand, viewedCard)
 
+  /** "Report a bug", from the rail. Settings opens its own. */
+  const [bugOpen, setBugOpen] = useState(false)
   /** The keyboard shortcuts panel, from the rail. */
   const [shortcuts, setShortcuts] = useState(false)
 
@@ -686,6 +638,11 @@ export default function App() {
    * Settings, scrolled to the coach's connection — where "Connect a key" in a
    * coach that cannot answer sends him.
    */
+  /** After an upload: the hands, read afresh. Not Settings again, whose address a reload would keep. */
+  const openHands = () => {
+    history.replaceState(null, '', '/')
+    window.location.reload()
+  }
   const showCoachSettings = useCallback(() => {
     setSettings(true)
     requestAnimationFrame(() =>
@@ -858,7 +815,7 @@ export default function App() {
         </div>
         <div className="wordmark">SNAPFOLD</div>
         {settings ? (
-          <Settings onOpenHands={() => window.location.reload()} />
+          <Settings onOpenHands={openHands} />
         ) : (
           <>
         <p className="setup-lede">Upload your first hands</p>
@@ -926,6 +883,7 @@ export default function App() {
         }}
         onSettings={() => setSettings(v => !v)}
         onShortcuts={() => setShortcuts(true)}
+        onReportBug={acct.status === 'ready' ? () => setBugOpen(true) : null}
         email={acct.status === 'ready' ? acct.account.email : null}
         accountError={acct.status === 'error' ? acct.message : null}
         onRetryAccount={() => void loadAccount()}
@@ -990,14 +948,11 @@ export default function App() {
       <div key={settings ? 'settings' : tab} className="view-enter">
         {settings && (
           <Settings
-            onOpenHands={() => window.location.reload()}
+            onOpenHands={openHands}
             history={{
               hosted: hostedRef.current,
-              needsFolder,
-              onLinkFolder: () => void linkFolder(),
               refreshing,
               onRefresh: () => void reload(),
-              syncNote,
               hands: data.hands.length,
             }}
           />
@@ -1100,6 +1055,7 @@ export default function App() {
           hrefForHand={hrefForHandAnywhere}
         />
       )}
+      {bugOpen && <ReportBug hand={viewedCard ? `Hand ${viewedCard.n ?? viewedCard.id}` : null} onClose={() => setBugOpen(false)} />}
       {shortcuts && (
         <Drawer title="Keyboard shortcuts" label="keyboard shortcuts" onClose={() => setShortcuts(false)}>
           <Shortcuts />

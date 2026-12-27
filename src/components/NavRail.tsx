@@ -40,6 +40,7 @@ const GLYPHS = {
   cash: 'M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3ZM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6',
   menu: 'M4 7h16M4 12h16M4 17h16',
   keyboard: 'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Zm2 4h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15h8',
+  bug: 'M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0ZM8 11h8M9.5 5.8 8 3.5m6.5 2.3L16 3.5M8 9.5 4.5 7.5M8 13H4m4 2.5-3.5 2.5M16 9.5l3.5-2M16 13h4m-4 2.5 3.5 2.5',
   caret: 'm6 9 6 6 6-6',
   spark: 'M10 3c1.2 6.4 2.5 7.7 9 9-6.5 1.3-7.8 2.6-9 9-1.3-6.4-2.6-7.7-9-9 6.4-1.3 7.7-2.6 9-9ZM19 2v6m-3-3h6m-2 11v4m-2-2h4',
   arrow: 'M4 12h16m-7-7 7 7-7 7',
@@ -90,6 +91,8 @@ export interface NavRailProps {
   onTab: (t: Tab) => void
   onSettings: () => void
 
+  /** Opens "Report a bug". Null when there is nobody to send one to (the local version). */
+  onReportBug: (() => void) | null
   /** Opens the keyboard shortcuts panel. */
   onShortcuts: () => void
 
@@ -219,6 +222,23 @@ export default function NavRail(p: NavRailProps) {
 
           <div className="nr-space" />
 
+          {/* On a phone it is in Settings only (rail.css hides this one). */}
+          {p.onReportBug && (
+            <button
+              className="nr-item nr-bug"
+              onClick={() => {
+                went()
+                p.onReportBug?.()
+              }}
+              aria-label="Report a bug"
+              title="Report a bug"
+            >
+              <span className="nr-ico">
+                <RailIcon name="bug" />
+              </span>
+              <span className="nr-label">Report a bug</span>
+            </button>
+          )}
           <button
             className="nr-item"
             onClick={() => {

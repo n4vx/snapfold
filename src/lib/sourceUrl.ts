@@ -8,3 +8,13 @@
 const PUBLIC_REPO = 'https://github.com/n4vx/snapfold'
 
 export const SOURCE_URL: string = (import.meta.env.VITE_SOURCE_URL || PUBLIC_REPO).trim()
+
+/**
+ * The Mac app (mac/), built by GitHub from the public repository. It logs in to
+ * snapf0ld.app and nowhere else, so another copy of Snapfold does not offer it.
+ */
+export const MAC_APP = {
+  site: 'snapf0ld.app',
+  download: `${PUBLIC_REPO}/releases/latest/download/Snapfold.dmg`,
+  source: `${PUBLIC_REPO}/tree/main/mac`,
+}

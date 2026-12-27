@@ -22,7 +22,7 @@ import { around, findQuoted } from './search.mjs'
  * his accumulated context rather than raw difficulty, and the tool loop means
  * that context arrives in pieces the model asked for instead of one large dump.
  */
-const DEFAULT_MODEL = 'anthropic:claude-sonnet-5'
+const DEFAULT_MODEL = 'anthropic:claude-sonnet-5-6'
 
 /** The fewest past messages of a thread to carry, when it has them (see historyStart). Older than this is what recall is for. */
 const HISTORY = 40
@@ -94,7 +94,7 @@ export function resolveModel(spec = process.env.COACH_MODEL || DEFAULT_MODEL, ap
     case 'anthropic': {
       const apiKey = given || (process.env.ANTHROPIC_API_KEY || '').trim()
       if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not set. Add it to the .env file in the project root and restart the server.')
-      return createAnthropic({ apiKey, fetch: stallGuardFetch() })(name || 'claude-sonnet-5')
+      return createAnthropic({ apiKey, fetch: stallGuardFetch() })(name || 'claude-sonnet-5-6')
     }
     case 'deepseek': {
       const apiKey = given || (process.env.DEEPSEEK_API_KEY || '').trim()
@@ -326,6 +326,17 @@ async function promptParts(scope, viewing = null, message = '') {
 
 /** Claude is told where a repeated stretch ends; the others work it out alone and ignore this. */
 const REUSE = { anthropic: { cacheControl: { type: 'ephemeral' } } }
+
+/**
+ * How hard Claude thinks before it answers. Left unsaid, it thought hard about
+ * everything: half a minute of silence before "yes, call" (27 Dec 2026). One
+ * hand needs its numbers read, not a study; a tournament or a night does.
+ * `viewing` is the hand on screen, so a question about one hand inside a
+ * tournament's conversation is a question about one hand. Others ignore this.
+ */
+export function effortFor(scope, viewing) {
+  return /^(tournament|session)_/.test(String(scope ?? '')) && !viewing ? 'high' : 'medium'
+}
 
 /**
  * The oldest message still sent. At least HISTORY of them always are; the start
@@ -676,7 +687,7 @@ export async function runTurn({
     messages,
     // Claude's fourth mark: the end of whatever is being sent, so a second
     // look-up does not pay full price for the first one's results.
-    providerOptions: REUSE,
+    providerOptions: { anthropic: { ...REUSE.anthropic, effort: effortFor(scope, viewing) } },
     // Read-only is for measuring the coach rather than coaching with it. An eval
     // that runs the same turn three times, and whose second run reads a note its
     // first run wrote, is measuring a conversation instead of a repeat — and it

@@ -19,6 +19,7 @@ emailed login codes, and Modal for fast solves if you want them.
    | `DATABASE_URL` | required, set by Neon |
    | `SESSION_SECRET` | required. `openssl rand -hex 32` |
    | `SNAPFOLD_OWNER_EMAIL` | required. Your address; this account opens the admin page |
+   | `SNAPFOLD_NOTIFY_EMAIL` | optional. Where access requests are emailed; your address above when empty |
    | `RESEND_API_KEY`, `RESEND_FROM` | required to send login codes |
    | `SNAPFOLD_URL` | required. The site's address |
    | `SNAPFOLD_API_TOKEN` | required by the sync and grading scripts |

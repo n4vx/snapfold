@@ -5,7 +5,7 @@
 // own: logged out it is a login form, logged in as anyone else it says so.
 import { useCallback, useEffect, useState } from 'react'
 import LoginForm from '../components/LoginForm'
-import type { AccessRequest, AccountRow, MonthUse, Overview } from '../../online/lib/adminStore'
+import type { AccessRequest, BugReport, AccountRow, MonthUse, Overview } from '../../online/lib/adminStore'
 import '../styles/admin.css'
 
 type Month = MonthUse & { solveUsd: number }
@@ -13,6 +13,9 @@ type Account = Omit<AccountRow, 'thisMonth' | 'lastMonth'> & { thisMonth: Month;
 interface Data extends Omit<Overview, 'accounts'> {
   accounts: Account[]
   requests: AccessRequest[]
+  /** Everyone waiting; `requests` holds only the newest. */
+  waiting: number
+  bugs: BugReport[]
   free: { databaseBytes: number; solverUsdPerMonth: number }
 }
 
@@ -84,7 +87,8 @@ export default function Admin() {
       )}
       {state.status === 'ready' && (
         <>
-          <Requests requests={state.data.requests} reload={load} />
+          <Requests requests={state.data.requests} total={state.data.waiting} reload={load} />
+          <Bugs bugs={state.data.bugs} reload={load} />
           <Costs data={state.data} />
           <People accounts={state.data.accounts} />
         </>
@@ -93,7 +97,7 @@ export default function Admin() {
   )
 }
 
-function Requests({ requests, reload }: { requests: AccessRequest[]; reload: () => Promise<void> }) {
+function Requests({ requests, total, reload }: { requests: AccessRequest[]; total: number; reload: () => Promise<void> }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState<{ bad: boolean; text: string } | null>(null)
   const waiting = requests.filter(r => r.status === 'pending')
@@ -126,6 +130,9 @@ function Requests({ requests, reload }: { requests: AccessRequest[]; reload: () 
       <h2>Access requests</h2>
       {message && <p className={message.bad ? 'ad-msg bad' : 'ad-msg'} role="status">{message.text}</p>}
       {waiting.length === 0 && <p className="ad-quiet">Nobody is waiting.</p>}
+      {total > waiting.length && (
+        <p className="ad-quiet">{total} people are waiting. The newest {waiting.length} are shown.</p>
+      )}
       <ul className="ad-reqs">
         {waiting.map(r => (
           <li key={r.id}>
@@ -166,6 +173,63 @@ function Requests({ requests, reload }: { requests: AccessRequest[]; reload: () 
               </li>
             ))}
           </ul>
+        </details>
+      )}
+    </section>
+  )
+}
+
+function Bugs({ bugs, reload }: { bugs: BugReport[]; reload: () => Promise<void> }) {
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const open = bugs.filter(b => !b.doneAt)
+  const done = bugs.filter(b => b.doneAt)
+
+  const mark = async (b: BugReport, action: 'bug-done' | 'bug-open') => {
+    if (busy) return
+    setBusy(b.id)
+    setError(null)
+    try {
+      const res = await fetch('/api/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, id: b.id }),
+      })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) setError(body.error || `That did not work (${res.status}).`)
+      await reload()
+    } catch {
+      setError('Could not reach the server. Reload the page to see whether it went through.')
+    }
+    setBusy(null)
+  }
+
+  const row = (b: BugReport) => (
+    <li key={b.id}>
+      <div className="ad-req-who">
+        <strong>{b.email ?? 'Unknown'}</strong>
+        <span className="ad-quiet">{day(b.createdAt)}</span>
+        <p className="ad-bug-text">{b.text}</p>
+        <p className="ad-quiet">{[b.hand, b.page, b.version && `v${b.version}`, b.browser].filter(Boolean).join(' · ')}</p>
+      </div>
+      <div className="ad-req-do">
+        <button className="btn" disabled={busy !== null} onClick={() => void mark(b, b.doneAt ? 'bug-open' : 'bug-done')}>
+          {busy === b.id ? 'Saving…' : b.doneAt ? 'Open again' : 'Mark as done'}
+        </button>
+      </div>
+    </li>
+  )
+
+  return (
+    <section>
+      <h2>Bug reports</h2>
+      {error && <p className="ad-msg bad" role="status">{error}</p>}
+      {open.length === 0 && <p className="ad-quiet">No open reports.</p>}
+      <ul className="ad-reqs">{open.map(row)}</ul>
+      {done.length > 0 && (
+        <details className="ad-decided">
+          <summary>Done ({done.length})</summary>
+          <ul className="ad-reqs">{done.map(row)}</ul>
         </details>
       )}
     </section>

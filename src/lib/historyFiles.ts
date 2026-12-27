@@ -1,0 +1,150 @@
+// Rules about raw history files that the browser and the server must agree on:
+// whose file it is, and which files stay when an account is full.
+//
+// Shared by src/lib/importer.ts (the browser's upload) and
+// online/functions/import.ts (the server that stores it). The size limit is
+// decided on the server only, so any client — the site, the Mac app — gets the
+// same answer without a copy of the rule. Pure, like the rest of src/lib.
+
+/**
+ * The player a Winamax file belongs to, from its own text: "Dealt to <name> ["
+ * in a hand file, "Player : <name>" in a tournament summary. Null when it says
+ * neither. Winamax names the account folder after the same name.
+ */
+export function heroInText(text: string): string | null {
+  const m = /^Dealt to (.+?) \[/m.exec(text) ?? /^Player : (.+?)\s*$/m.exec(text)
+  return m ? m[1].trim() : null
+}
+
+/**
+ * Which stored folder each player's files are under: { player: folder }.
+ *
+ * What lets a file that arrives without its account folder be stored under the
+ * name it already has. Normally the two names are equal; when a player has files
+ * in several folders, the one named after them wins, then the fullest.
+ */
+export function accountsByHero(stored: Record<string, string>): Record<string, string> {
+  const counts = new Map<string, Map<string, number>>()
+  for (const [key, text] of Object.entries(stored)) {
+    const slash = key.indexOf('/')
+    const hero = slash > 0 ? heroInText(text) : null
+    if (!hero) continue
+    const folders = counts.get(hero) ?? new Map<string, number>()
+    const folder = key.slice(0, slash)
+    folders.set(folder, (folders.get(folder) ?? 0) + 1)
+    counts.set(hero, folders)
+  }
+  return Object.fromEntries(
+    [...counts].map(([hero, folders]) => [
+      hero,
+      folders.has(hero) ? hero : [...folders].sort((a, b) => b[1] - a[1])[0][0],
+    ])
+  )
+}
+
+/** A tournament's hands and its summary are one thing: `x.txt` and `x_summary.txt`. */
+export const pairOf = (key: string) => key.replace(/(?:_summary)?\.txt$/, '')
+
+/** The YYYYMMDD a Winamax file name starts with; '' (oldest) when it has none. */
+const dayOf = (key: string) => /^\d{8}/.exec(key.slice(key.indexOf('/') + 1))?.[0] ?? ''
+
+/** Files this new always count as current play, not as backlog. */
+export const RECENT_DAYS = 14
+export const backlogBytes = (maxBytes: number) => Math.floor(maxBytes / 2)
+
+/**
+ * Which of the offered files fit, most recent first.
+ *
+ * Files already held are never dropped to make room. The offered ones are taken
+ * newest first until one does not fit, and everything older is left out with it:
+ * a clean cut, not a history with holes wherever a file was too big. That also
+ * makes the answer stable — offered again, the same files are left out again,
+ * so nothing is sent over and over. A tournament and its summary go together.
+ * Only a file bigger than a whole account is stepped over.
+ *
+ * `held` and `offered` are bytes by key; a key in both is a file that grew.
+ *
+ * Old hands may fill only half of the space (`backlogBytes`): a first upload that
+ * took all of it would leave tonight's session refused. Files from the last
+ * RECENT_DAYS, counted back from `now`, may use the rest.
+ */
+export function fitMostRecent(
+  held: ReadonlyMap<string, number>,
+  offered: Record<string, number>,
+  maxBytes: number,
+  now: number = Date.now()
+): { keep: string[]; leftOut: string[]; usedBytes: number } {
+  const pairs = new Map<string, string[]>()
+  for (const key of Object.keys(offered)) {
+    const pair = pairOf(key)
+    const keys = pairs.get(pair)
+    if (keys) keys.push(key)
+    else pairs.set(pair, [key])
+  }
+  const newestFirst = [...pairs].sort(
+    ([a], [b]) => dayOf(b).localeCompare(dayOf(a)) || (a < b ? 1 : -1)
+  )
+  let usedBytes = [...held.values()].reduce((n, b) => n + b, 0)
+  const keep: string[] = []
+  const leftOut: string[] = []
+  let full = false
+  const recentFrom = new Date(now - RECENT_DAYS * 86_400_000).toISOString().slice(0, 10).replace(/-/g, '')
+  for (const [pair, keys] of newestFirst) {
+    const room = dayOf(pair).replace(/-/g, '') >= recentFrom ? maxBytes : backlogBytes(maxBytes)
+    const size = keys.reduce((n, k) => n + offered[k], 0)
+    const extra = keys.reduce((n, k) => n + offered[k] - (held.get(k) ?? 0), 0)
+    if (extra <= 0 || (!full && usedBytes + extra <= room)) {
+      keep.push(...keys)
+      usedBytes += extra
+    } else {
+      leftOut.push(...keys)
+      if (size <= room) full = true
+    }
+  }
+  return { keep, leftOut, usedBytes }
+}
+
+/** What an upload over the limit is told. The shape is part of /api/import's protocol. */
+export interface CapReport {
+  maxBytes: number
+  /** What the account holds once the kept files are in. */
+  usedBytes: number
+  /** Files in the account once the kept ones are in. */
+  keptFiles: number
+  leftOut: number
+  /** Of those, how many are newer than the oldest file kept — an account that is full. */
+  leftOutRecent: number
+  /** The same thing as a sentence, ready to show. */
+  note: string
+}
+
+export const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(1).replace(/\.0$/, '')} MB`
+
+/** Describe a cut made by fitMostRecent, or null when nothing was left out. */
+export function capReport(
+  held: ReadonlyMap<string, number>,
+  fit: ReturnType<typeof fitMostRecent>,
+  maxBytes: number
+): CapReport | null {
+  if (!fit.leftOut.length) return null
+  const kept = new Set([...held.keys(), ...fit.keep])
+  const oldest = [...kept].map(dayOf).filter(Boolean).sort()[0]
+  const recent = fit.leftOut.filter(k => held.has(k) || (oldest && dayOf(k) > oldest)).length
+  const older = fit.leftOut.length - recent
+  const files = (n: number) => `${n} file${n === 1 ? '' : 's'}`
+  const max = megabytes(maxBytes)
+  let note: string
+  if (!kept.size) {
+    note = `An account can hold ${max} of hands, and these files are bigger than that. Nothing was added.`
+  } else if (recent) {
+    note =
+      `Your account is full (${max}), so ${files(recent)} with newer hands could not be added` +
+      `${older ? ` and ${files(older)} with older hands ${older === 1 ? 'was' : 'were'} left out` : ''}. ` +
+      'Everything already saved is still there.'
+  } else {
+    note =
+      `Your most recent hands are kept (${files(kept.size)}), with room left for new ones. ` +
+      `${files(older)} with older hands ${older === 1 ? 'was' : 'were'} left out, because an account holds ${megabytes(backlogBytes(maxBytes))} of past hands.`
+  }
+  return { maxBytes, usedBytes: fit.usedBytes, keptFiles: kept.size, leftOut: fit.leftOut.length, leftOutRecent: recent, note }
+}

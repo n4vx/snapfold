@@ -5,44 +5,104 @@
 // the shared analysis poll reads once and stops, so this polls the status itself
 // for as long as this screen is up, and "Open my hands" reloads the page so
 // everything reads afresh.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { AnalysisStatus } from '../lib/api'
+import type { Found } from '../lib/importer'
+import { MAC_APP } from '../lib/sourceUrl'
 import '../styles/account.css'
 
 type Phase = 'ready' | 'sending' | 'sent' | 'failed'
+type Computer = 'mac' | 'windows'
+
+const PATHS: Record<Computer, string> = {
+  mac: '~/Library/Application Support/winamax/documents/accounts',
+  windows: '%APPDATA%\\winamax\\documents\\accounts',
+}
+
+const thisComputer = (): Computer => (/Win/.test(navigator.userAgent) ? 'windows' : 'mac')
+
+/** Winamax's files are not on a phone or tablet. An iPad calls itself a Mac, but has a touch screen. */
+const onPhone = () =>
+  /Android|iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+
+/** A browser refusing to read a folder says so in its own words, which help nobody. */
+const readable = (e: unknown) =>
+  e instanceof DOMException
+    ? 'Your browser could not read that. Copy the folder to your Desktop and drop the copy, or right-click it, compress it, and drop the zip.'
+    : String(e instanceof Error ? e.message : e)
 
 export default function Upload({ onOpen }: { onOpen: () => void }) {
   const [phase, setPhase] = useState<Phase>('ready')
   const [note, setNote] = useState<string | null>(null)
+  const [capNote, setCapNote] = useState<string | null>(null)
   const [hands, setHands] = useState<number | null>(null)
   const [status, setStatus] = useState<AnalysisStatus | null>(null)
-  const [canPick, setCanPick] = useState(true)
+  const [computer, setComputer] = useState<Computer>(thisComputer)
+  const [over, setOver] = useState(false)
+  const [copied, setCopied] = useState<'yes' | 'no' | null>(null)
+  const folderInput = useRef<HTMLInputElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const phone = onPhone()
+  const offerApp = computer === 'mac' && window.location.hostname === MAC_APP.site
 
+  // A drop that misses the box would make the browser leave the page and open the file.
   useEffect(() => {
-    void import('../lib/importer').then(m => setCanPick(m.canPick))
+    const stay = (e: DragEvent) => e.preventDefault()
+    window.addEventListener('dragover', stay)
+    window.addEventListener('drop', stay)
+    return () => {
+      window.removeEventListener('dragover', stay)
+      window.removeEventListener('drop', stay)
+    }
   }, [])
 
-  const choose = async () => {
-    const { pickFolder, syncFolder } = await import('../lib/importer')
+  // The importer is loaded with the screen, not on the drop: a drop is emptied as
+  // soon as its handler returns, so there is no time to load anything then.
+  const importer = useRef<typeof import('../lib/importer') | null>(null)
+  useEffect(() => {
+    void import('../lib/importer').then(m => (importer.current = m))
+  }, [])
+
+  const send = async (read: (m: typeof import('../lib/importer')) => Promise<Found[]>) => {
+    const m = importer.current
+    if (phase === 'sending') return
+    if (!m) {
+      setPhase('failed')
+      setNote('This page is still loading. Try again in a moment, or reload it.')
+      return
+    }
     setNote(null)
+    setCapNote(null)
+    setPhase('sending')
     try {
-      const handle = await pickFolder()
-      if (!handle) return
-      setPhase('sending')
-      const r = await syncFolder(handle)
+      const r = await m.sendFiles(await read(m))
       setHands(r.hands ?? null)
+      setCapNote(r.capNote ?? null)
       if (!r.sent) {
         setPhase('failed')
-        setNote(r.note === 'Already up to date.' ? 'Those hands are already uploaded.' : r.note ?? 'Nothing to upload.')
+        setNote(r.note === 'Already up to date.' ? 'Those hands are already uploaded.' : r.note ?? null)
         return
       }
       setNote(`${r.sent} file${r.sent === 1 ? '' : 's'} sent.`)
       setPhase('sent')
     } catch (e) {
       setPhase('failed')
-      setNote(String(e instanceof Error ? e.message : e))
+      setNote(readable(e))
     }
   }
+
+  const picked = (input: HTMLInputElement) => {
+    const files = [...(input.files ?? [])]
+    input.value = '' // so choosing the same folder again still counts as a choice
+    if (files.length) void send(m => m.readPicked(files))
+  }
+
+  const copyPath = () =>
+    navigator.clipboard.writeText(PATHS[computer]).then(
+      () => setCopied('yes'),
+      () => setCopied('no')
+    )
 
   // Follow the grading while it happens. Stops when it reports idle after having
   // had work, or after ten minutes — never indefinitely.
@@ -74,36 +134,137 @@ export default function Upload({ onOpen }: { onOpen: () => void }) {
   const grading = status && status.handsTotal > 0 ? status : null
   const finished = !!grading && grading.state === 'idle' && grading.handsRemaining === 0
 
+  if (phone) {
+    return (
+      <div className="acct-page">
+        <p>
+          Uploading needs a computer. Winamax saves your hands on the Mac or PC you play on, so open{' '}
+          <b>{window.location.host}</b> there and log in with the same email. Once they are uploaded, you can read
+          them here.
+        </p>
+      </div>
+    )
+  }
+
   return (
     <div className="acct-page">
-      <p>
-        Snapfold reads the hand histories Winamax saves on your computer. Choose the folder and they are sent up
-        and graded — nothing else on your computer is read.
-      </p>
-      <dl className="acct-where">
-        <dt>Mac</dt>
-        <dd>~/Library/Application Support/winamax/documents/accounts/&lt;your name&gt;/history</dd>
-        <dt>Windows</dt>
-        <dd>the &quot;history&quot; folder inside Winamax&apos;s documents/accounts/&lt;your name&gt; folder</dd>
-      </dl>
-      <p className="small muted">
-        Can&apos;t find it? On a Mac, in Finder press Cmd+Shift+G and paste the path above. On Windows, press
-        Windows+R, type <span className="mono">%APPDATA%\winamax</span> and look for documents, then accounts.
-        Choose the folder named after you (or the whole accounts folder). On a Mac, Chrome may refuse to open
-        it from there — if so, copy that folder to your Desktop and choose the copy.
-      </p>
-      {!canPick ? (
-        <p className="login-error">Uploading needs Chrome or Edge on a computer.</p>
-      ) : (
-        phase !== 'sent' && (
-          <div>
-            <button className="btn primary" onClick={() => void choose()} disabled={phase === 'sending'}>
-              {phase === 'sending' ? 'Sending your hands…' : 'Choose folder'}
-            </button>
+      {phase !== 'sent' && (
+        <>
+          {offerApp && (
+            <>
+              <section className="up-app" aria-labelledby="up-app-title">
+                <p className="up-title" id="up-app-title">Get the Mac app</p>
+                <p>It finds your Winamax hands by itself. No folders to look for.</p>
+                <a className="btn primary" href={MAC_APP.download}>
+                  Download for Mac
+                </a>
+                <ol>
+                  <li>Open the download and drag Snapfold into Applications.</li>
+                  <li>
+                    Open Snapfold. The first time, macOS blocks it: go to System Settings, then Privacy &amp; Security,
+                    and click <b>Open Anyway</b>.
+                  </li>
+                  <li>
+                    Log in with the same email, click the spade at the top of your screen, then <b>Sync now</b>. Reload
+                    this page to see your hands.
+                  </li>
+                </ol>
+                <p className="small muted">
+                  macOS blocks it because we do not pay for an Apple developer account. The app is open source:{' '}
+                  <a href={MAC_APP.source} target="_blank" rel="noreferrer">
+                    check its code here
+                  </a>
+                  .
+                </p>
+              </section>
+              <p className="up-or">Or upload without the app</p>
+            </>
+          )}
+          <div
+            className={`up-box${over ? ' over' : ''}`}
+            onDragOver={e => {
+              e.preventDefault()
+              setOver(true)
+            }}
+            onDragLeave={e => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false)
+            }}
+            onDrop={e => {
+              e.preventDefault()
+              setOver(false)
+              const drop = e.dataTransfer
+              void send(m => m.readDrop(drop))
+            }}
+          >
+            <p className="up-title">
+              {phase === 'sending' ? 'Sending your hands…' : 'Drop your Winamax folder or a zip here'}
+            </p>
+            <div className="up-buttons">
+              <button className="btn" onClick={() => folderInput.current?.click()} disabled={phase === 'sending'}>
+                Choose folder
+              </button>
+              <button className="btn" onClick={() => fileInput.current?.click()} disabled={phase === 'sending'}>
+                Choose zip or .txt files
+              </button>
+            </div>
+            <input
+              ref={folderInput}
+              {...{ webkitdirectory: '' /* a folder button; not in React's types */ }}
+              type="file"
+              hidden
+              onChange={e => picked(e.currentTarget)}
+            />
+            <input ref={fileInput} type="file" accept=".zip,.txt" multiple hidden onChange={e => picked(e.currentTarget)} />
           </div>
-        )
+
+          <div className="up-steps">
+            <div className="up-steps-head">
+              <b>Where to find it</b>
+              <div className="st-seg" role="group" aria-label="Your computer">
+                {(['mac', 'windows'] as const).map(c => (
+                  <button
+                    key={c}
+                    className={computer === c ? 'on' : ''}
+                    aria-pressed={computer === c}
+                    onClick={() => {
+                      setComputer(c)
+                      setCopied(null)
+                    }}
+                  >
+                    {c === 'mac' ? 'Mac' : 'Windows'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <ol>
+              <li>
+                Copy this path:
+                <span className="up-path">
+                  <code>{PATHS[computer]}</code>
+                  <button className="btn" onClick={() => void copyPath()}>
+                    {copied === 'yes' ? 'Copied' : 'Copy path'}
+                  </button>
+                </span>
+                {copied === 'no' && <span className="small muted">Could not copy. Select the path and copy it yourself.</span>}
+              </li>
+              <li>
+                {computer === 'mac'
+                  ? 'In Finder, press Cmd+Shift+G, paste it and press Return.'
+                  : 'Press Windows+R, paste it and press Enter.'}
+              </li>
+              <li>You will see a folder with your Winamax name. Drag it into the box above.</li>
+            </ol>
+            <p className="small muted">
+              {computer === 'mac'
+                ? 'If your browser refuses the folder, copy it to your Desktop and drop the copy, or right-click it, choose Compress, and drop the zip.'
+                : 'Not there? It can be somewhere else on your PC. Press Windows+R, type %APPDATA%\\winamax and look for documents, then accounts.'}
+            </p>
+            <p className="small muted">Only Winamax hand histories are sent. Nothing else on your computer is read.</p>
+          </div>
+        </>
       )}
-      {note && phase === 'failed' && <p className="login-error">{note}</p>}
+      {note && phase === 'failed' && <p className="login-error" role="alert">{note}</p>}
+      {capNote && <p className="up-cap" role="status">{capNote}</p>}
       {phase === 'sent' && (
         <div className="acct-page">
           <p>

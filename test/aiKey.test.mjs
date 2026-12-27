@@ -239,7 +239,7 @@ test('set-key: a key the provider takes is stored sealed, and only its last four
   assert.equal(res.statusCode, 200, everything(res))
   assert.deepEqual(res.body, {
     ok: true,
-    coach: { connected: true, provider: 'anthropic', last4: 'wxyz', model: 'claude-sonnet-5', serverKey: false },
+    coach: { connected: true, provider: 'anthropic', last4: 'wxyz', model: 'claude-sonnet-5-6', serverKey: false },
   })
   assert.deepEqual(keysSeen(), [FRIEND_KEY], 'one check, on the key given')
   assert.equal(seen[0].body.max_tokens, 1, 'the smallest call there is')
@@ -249,7 +249,7 @@ test('set-key: a key the provider takes is stored sealed, and only its last four
 
   const read = await account(FRIEND)
   assert.equal(read.statusCode, 200)
-  assert.deepEqual(read.body.coach, { connected: true, provider: 'anthropic', last4: 'wxyz', model: 'claude-sonnet-5', serverKey: false })
+  assert.deepEqual(read.body.coach, { connected: true, provider: 'anthropic', last4: 'wxyz', model: 'claude-sonnet-5-6', serverKey: false })
   for (const r of [res, read]) assert.ok(!everything(r).includes(FRIEND_KEY))
   assert.ok(!W.calls.some(c => c.id !== 'u5'), 'nothing of anyone else touched')
 })

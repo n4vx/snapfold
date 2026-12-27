@@ -79,6 +79,7 @@ import {
 } from '../lib/store'
 import { sendLoginCode } from '../lib/email'
 import { accountOf, type Account } from '../lib/account'
+import { reportBug } from '../lib/bugReport'
 import { admin, requestAccess } from '../lib/admin'
 import { checkKey, coachState, isProvider, KEY_CHECKS_PER_HOUR, sealedRow, type AiProvider } from '../lib/aiKey'
 
@@ -240,6 +241,8 @@ async function send(email: string, invite: unknown, nonce: string, secret: strin
  *                                    → the key is tried with one tiny call, and
  *                                      stored sealed only if the provider takes it
  *   POST {action:'remove-key'}       → forgotten
+ *   POST {action:'report-bug', text, page, hand, version, browser}
+ *                                    → kept and emailed (online/lib/bugReport.ts)
  *
  * `coach` never holds the key: provider, last four characters, model, and
  * `serverKey` — whether the coach runs on the server's key (his account, with
@@ -257,6 +260,10 @@ async function account(req: any, res: any) {
       return res.status(200).json({ ok: true, coach: coachState(who, null) })
     }
     if (body.action === 'set-key') return setKey(who, body, res)
+    if (body.action === 'report-bug') {
+      const answer = await reportBug({ dataId: who.dataId, email: await emailOf(who) }, body)
+      return res.status(answer[0]).json(answer[1])
+    }
     return res.status(400).json({ error: 'Unknown account action.' })
   }
   if (req.method !== 'GET') return res.status(405).json({ error: 'GET or POST only' })
@@ -270,8 +277,7 @@ async function account(req: any, res: any) {
     const set = res.getHeader?.('set-cookie')
     res.setHeader('set-cookie', [...(set ? [].concat(set) : []), knownCookie(await knownMark(address, secret))])
   }
-  // The token has no user row; it is his, so his address is the owner's.
-  const email = user?.email ?? (who.owner ? normaliseEmail(process.env.SNAPFOLD_OWNER_EMAIL) || null : null)
+  const email = user?.email ?? ownerEmail(who)
   return res.status(200).json({ email, owner: who.owner, coach: coachState(who, await readAiKey(who.dataId)) })
 }
 
@@ -301,6 +307,11 @@ async function setKey(who: Account, body: Record<string, unknown>, res: any) {
   await saveAiKey(who.dataId, row)
   return res.status(200).json({ ok: true, coach: coachState(who, row) })
 }
+
+/** The token has no user row; it is his, so his address is the owner's. */
+const ownerEmail = (who: Account) => (who.owner ? normaliseEmail(process.env.SNAPFOLD_OWNER_EMAIL) || null : null)
+const emailOf = async (who: Account) =>
+  (who.userId != null ? (await findUserById(who.userId))?.email : null) ?? ownerEmail(who)
 
 export default async function handler(req: any, res: any) {
   res.setHeader('cache-control', 'no-store')

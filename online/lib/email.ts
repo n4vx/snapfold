@@ -47,6 +47,25 @@ export const sendAccessRequested = async (to: string, email: string, note: strin
       `Approve or decline: ${adminUrl()}\n`,
   })
 
+/** To the shared inbox: something is broken. Replying answers the person who said so. */
+export const sendBugReported = async (
+  to: string,
+  r: { email: string | null; text: string; page: string | null; hand: string | null; version: string | null; browser: string | null }
+): Promise<void> =>
+  send(
+    to,
+    {
+      subject: `Snapfold bug: ${r.text.replace(/\s+/g, ' ').slice(0, 70)}`,
+      text:
+        `${r.text}\n\n` +
+        `From: ${r.email ?? 'unknown'}\nPage: ${r.page ?? 'unknown'}\n` +
+        (r.hand ? `Hand: ${r.hand}\n` : '') +
+        `Version: ${r.version ?? 'unknown'}\nBrowser: ${r.browser ?? 'unknown'}\n\n` +
+        `All reports: ${adminUrl()}\n`,
+    },
+    r.email
+  )
+
 /** To them: approved. No code or link that logs anyone in, only where to go. */
 export const sendWelcome = async (to: string): Promise<void> =>
   send(to, {
@@ -58,13 +77,17 @@ export const sendWelcome = async (to: string): Promise<void> =>
       `If you did not ask for this, ignore this email.\n`,
   })
 
-async function send(to: string, { subject, text }: { subject: string; text: string }): Promise<void> {
+async function send(
+  to: string,
+  { subject, text }: { subject: string; text: string },
+  replyTo?: string | null
+): Promise<void> {
   const key = process.env.RESEND_API_KEY
   if (!key) throw new Error('RESEND_API_KEY is not set')
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: from(), to: [to], subject, text }),
+    body: JSON.stringify({ from: from(), to: [to], subject, text, ...(replyTo ? { reply_to: replyTo } : {}) }),
   })
   if (!res.ok) {
     // Resend's own message, for the function log. The person at the form gets a

@@ -27,3 +27,5 @@ dist-lessons
 /api
 .env*.local
 __pycache__/
+
+mac/build/

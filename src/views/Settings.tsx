@@ -10,6 +10,7 @@ import { loadAccount, providerName, removeKey } from '../lib/account'
 import { useAccount } from '../lib/useAccount'
 import KeyForm from '../components/KeyForm'
 import Upload from '../components/Upload'
+import ReportBug from '../components/ReportBug'
 import { SOURCE_URL } from '../lib/sourceUrl'
 import MiniTable from '../components/MiniTable'
 import { dictationSupported } from '../components/useDictation'
@@ -19,20 +20,17 @@ import '../styles/account.css'
 
 /** What Settings → Hand history needs from the app. Absent on the empty-account screen. */
 export interface HistoryControls {
-  /** Hosted: Refresh first sends what the folder has that the server lacks. */
+  /** Hosted, hands arrive by upload, so there is nothing for Refresh to read. */
   hosted: boolean
-  needsFolder: boolean
-  onLinkFolder: () => void
   refreshing: boolean
   onRefresh: () => void
-  /** The last sync's outcome, said in words — never swallowed. */
-  syncNote: string | null
   hands: number
 }
 
 export default function Settings({ onOpenHands, history }: { onOpenHands: () => void; history?: HistoryControls }) {
   const acct = useAccount()
   const [changing, setChanging] = useState(false)
+  const [bugOpen, setBugOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -233,38 +231,15 @@ export default function Settings({ onOpenHands, history }: { onOpenHands: () => 
             {history && (
               <>
                 <p>
-                  {history.hands} hands read.{' '}
-                  {history.hosted
-                    ? 'Refresh reads your Winamax folder, sends anything new, then reloads.'
-                    : 'New hands are picked up on their own; Refresh is for when you do not want to wait.'}
+                  {history.hands.toLocaleString()} hands in your account.
+                  {!history.hosted && ' New hands are picked up on their own; Refresh is for when you do not want to wait.'}
                 </p>
-                <div className="st-actions">
-                  <button className="btn" onClick={history.onRefresh} disabled={history.refreshing}>
-                    {history.refreshing ? 'Refreshing…' : 'Refresh'}
-                  </button>
-                  {history.needsFolder && (
-                    <button
-                      className="btn"
-                      onClick={history.onLinkFolder}
-                      title={
-                        'macOS hides ~/Library, so in the dialog press ⌘⇧G and paste:\n' +
-                        '~/Library/Application Support/winamax/documents/accounts'
-                      }
-                    >
-                      Link Winamax folder
+                {!history.hosted && (
+                  <div className="st-actions">
+                    <button className="btn" onClick={history.onRefresh} disabled={history.refreshing}>
+                      {history.refreshing ? 'Refreshing…' : 'Refresh'}
                     </button>
-                  )}
-                </div>
-                {history.needsFolder && (
-                  <p className="st-note">
-                    Choose your Winamax accounts folder once — the one holding your account names. After that, Refresh
-                    sends anything new without asking.
-                  </p>
-                )}
-                {history.syncNote && (
-                  <p className="st-note" role="status">
-                    Last sync: {history.syncNote}
-                  </p>
+                  </div>
                 )}
               </>
             )}
@@ -272,12 +247,18 @@ export default function Settings({ onOpenHands, history }: { onOpenHands: () => 
             <Upload onOpen={onOpenHands} />
           </section>
         </div>
+        {acct.status === 'ready' && (
+          <p className="st-note">
+            Something broken? <button type="button" className="st-link" onClick={() => setBugOpen(true)}>Report a bug</button>
+          </p>
+        )}
         {SOURCE_URL && (
           <p className="st-note">
             Snapfold is open source (AGPL-3.0). <a href={SOURCE_URL} target="_blank" rel="noreferrer">Source code</a>
           </p>
         )}
       </div>
+      {bugOpen && <ReportBug hand={null} onClose={() => setBugOpen(false)} />}
     </div>
   )
 }

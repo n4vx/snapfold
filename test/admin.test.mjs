@@ -41,16 +41,26 @@ export const dropLoginCode = never, invitesLocked = never, recordInviteMiss = ne
 const ADMIN_STORE = `
 const W = globalThis.__admin
 const find = id => W.requests.find(r => r.id === id)
-export const saveAccessRequest = async (email, note, perDay) => {
-  if (W.requests.length >= perDay) return { state: 'full' }
+export const saveAccessRequest = async (email, note, countTo) => {
   if (W.users.has(email) || W.requests.some(r => r.email === email)) return { state: 'known' }
   W.requests.push({ id: String(W.requests.length + 1), email, note, status: 'pending', invitedAt: null })
-  return { state: 'new', today: W.requests.length }
+  return { state: 'new', today: Math.min(W.requests.length, countTo) }
 }
 export const findAccessRequest = async id => (find(id) ? { ...find(id) } : null)
 export const decideAccessRequest = async (id, status) => { find(id).status = status }
 export const markInvited = async id => { find(id).invitedAt = 'now' }
 export const listAccessRequests = async () => W.requests
+export const saveBugReport = async (r, countTo) => {
+  W.bugs.push({ id: String(W.bugs.length + 1), doneAt: null, ...r })
+  return { today: Math.min(W.bugs.length, countTo) }
+}
+export const listBugReports = async () => W.bugs
+export const setBugDone = async (id, done) => {
+  const b = W.bugs.find(b => b.id === id)
+  if (b) b.doneAt = done ? 'now' : null
+  return !!b
+}
+export const countWaiting = async () => W.requests.filter(r => r.status === 'pending').length
 const month = { coachAnswers: 0, coachUnpriced: 0, coachUsd: 0, solves: 2, solveMs: 60000, gradedHands: 0, gradeMs: 0 }
 export const readOverview = async () => ({
   accounts: [{ email: 'him@example.com', thisMonth: month, lastMonth: { ...month, solves: 0, solveMs: 0 } }],
@@ -108,6 +118,7 @@ const reset = () => {
   W.nextUser = 2
   W.requests = []
   W.created = []
+  W.bugs = []
   sent.length = 0
   resendFails = false
 }
@@ -136,6 +147,18 @@ test('a request is kept and he is told, with a link that approves nothing', asyn
   assert.equal(W.created.length, 0, 'asking does not make an account')
 })
 
+test('the notice goes to the shared inbox when there is one, which opens nothing', async () => {
+  reset()
+  process.env.SNAPFOLD_NOTIFY_EMAIL = 'Hello@example.com'
+  try {
+    await ask('new@example.com')
+    assert.deepEqual(sent.map(m => m.to), [['hello@example.com']])
+    assert.equal((await admin(1)).statusCode, 200, 'the owner is still the login address')
+  } finally {
+    delete process.env.SNAPFOLD_NOTIFY_EMAIL
+  }
+})
+
 test('an address that is already known gets the same answer, and nothing is sent', async () => {
   reset()
   assert.deepEqual((await ask('friend@example.com')).body, { ok: true })
@@ -153,11 +176,12 @@ test('nonsense is refused, and a failed email to him does not lose the request',
   assert.equal(W.requests.length, 1)
 })
 
-test('a flood stops emailing him at ten, and stops being kept at fifty', async () => {
+test('a flood stops emailing him at fifty, and every request is still kept', async () => {
   reset()
-  for (let i = 0; i < 50; i++) assert.equal((await ask(`p${i}@example.com`)).statusCode, 200)
-  assert.equal(sent.length, 10)
-  assert.equal((await ask('late@example.com')).statusCode, 429)
+  for (let i = 0; i < 120; i++) assert.equal((await ask(`p${i}@example.com`)).statusCode, 200)
+  assert.equal(sent.length, 50)
+  assert.equal(W.requests.length, 120)
+  assert.equal((await admin(1)).body.waiting, 120)
 })
 
 test('only his account opens the page or answers a request', async () => {
@@ -172,6 +196,33 @@ test('only his account opens the page or answers a request', async () => {
   assert.equal(mine.body.requests.length, 1)
   assert.ok(mine.body.accounts[0].thisMonth.solveUsd > 0)
   assert.equal(mine.body.accounts[0].lastMonth.solveUsd, 0)
+})
+
+test('a bug report is kept, emailed so a reply answers them, and can be marked done', async () => {
+  reset()
+  const report = (as, body) => call({ url: '/api/login?account=1', body: { action: 'report-bug', ...body }, as })
+  assert.equal((await report(undefined, { text: 'x' })).statusCode, 401)
+  assert.equal((await report(2, { text: '  ' })).statusCode, 400)
+  assert.equal((await report(2, { text: 'x'.repeat(4001) })).statusCode, 400)
+  assert.equal(W.bugs.length, 0)
+
+  const r = await report(2, { text: 'It broke\nhere', page: '#/quiz', hand: 'Hand 12', version: '2.39', email: 'liar@example.com' })
+  assert.deepEqual([r.statusCode, r.body], [200, { ok: true }])
+  assert.equal(W.bugs[0].email, 'friend@example.com', 'the account says who, never the page')
+  assert.deepEqual([sent[0].to, sent[0].reply_to], [['him@example.com'], 'friend@example.com'])
+  assert.match(sent[0].text, /It broke\nhere[^]*Hand: Hand 12/)
+
+  assert.equal((await admin(2, { action: 'bug-done', id: '1' })).statusCode, 403)
+  assert.equal((await admin(1, { action: 'bug-done', id: '1' })).statusCode, 200)
+  assert.equal((await admin(1)).body.bugs[0].doneAt, 'now')
+  assert.equal((await admin(1, { action: 'bug-done', id: '9' })).statusCode, 404)
+
+  resendFails = true
+  assert.equal((await report(2, { text: 'again' })).statusCode, 200, 'kept even when the email is not sent')
+  resendFails = false
+  for (let i = 0; i < 40; i++) await report(2, { text: `n${i}` })
+  assert.equal(W.bugs.length, 42)
+  assert.ok(sent.length <= 20)
 })
 
 test('the middleware keeps /api/admin locked too', async () => {

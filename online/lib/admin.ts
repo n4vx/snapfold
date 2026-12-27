@@ -19,25 +19,27 @@ import { accountOf } from './account'
 import {
   decideAccessRequest,
   findAccessRequest,
+  countWaiting,
   listAccessRequests,
+  listBugReports,
   markInvited,
   readOverview,
   saveAccessRequest,
   type AccessRequest,
   type MonthUse,
+  setBugDone,
 } from './adminStore'
 import { FREE, solveCostUsd } from './aiCost'
 import { sendAccessRequested, sendWelcome } from './email'
 import { createUser, normaliseEmail } from './store'
 
-/** Requests kept in any 24 hours, from everyone together. */
-export const REQUESTS_PER_DAY = 50
 /**
- * Emails to him about them in the same 24 hours. The free email plan sends 100
+ * Emails to him about requests in any 24 hours. The requests themselves have no
+ * limit: every one is kept. The free email plan sends 100
  * a day and login codes come out of the same 100, so a flood of requests must
  * not be able to stop people logging in. Later ones still show on the page.
  */
-export const REQUEST_EMAILS_PER_DAY = 10
+export const REQUEST_EMAILS_PER_DAY = 50
 export const NOTE_MAX = 500
 /** createUser's daily cap, out of the way (it is a Postgres int). */
 const NO_CAP = 1_000_000
@@ -49,12 +51,13 @@ export async function requestAccess(body: Record<string, unknown>): Promise<[num
   const email = normaliseEmail(body.email)
   if (email.length > 254 || !EMAIL.test(email)) return [400, { error: 'That does not look like an email address.' }]
   const note = String(body.note ?? '').replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX) || null
-  const saved = await saveAccessRequest(email, note, REQUESTS_PER_DAY)
-  if (saved.state === 'full') return [429, { error: 'Too many requests today. Please try again tomorrow.' }]
-  const owner = normaliseEmail(process.env.SNAPFOLD_OWNER_EMAIL)
-  if (saved.state === 'new' && owner && saved.today <= REQUEST_EMAILS_PER_DAY) {
+  const saved = await saveAccessRequest(email, note, REQUEST_EMAILS_PER_DAY + 1)
+  // Where the notice goes, kept apart from the address that logs in: requests are
+  // for a shared inbox, not his personal one.
+  const inbox = normaliseEmail(process.env.SNAPFOLD_NOTIFY_EMAIL) || normaliseEmail(process.env.SNAPFOLD_OWNER_EMAIL)
+  if (saved.state === 'new' && inbox && saved.today <= REQUEST_EMAILS_PER_DAY) {
     // The request is saved and on the page either way, so it did not fail.
-    await sendAccessRequested(owner, email, note).catch(err => console.error('admin: request email not sent', err))
+    await sendAccessRequested(inbox, email, note).catch(err => console.error('admin: request email not sent', err))
   }
   return [200, { ok: true }]
 }
@@ -80,11 +83,18 @@ export async function admin(req: any, res: any, body: Record<string, unknown> | 
   if (!who.owner) return res.status(403).json({ error: 'This page is only for the owner of Snapfold.' })
 
   if (req.method === 'GET') {
-    const [overview, requests] = await Promise.all([readOverview(), listAccessRequests()])
+    const [overview, requests, waiting, bugs] = await Promise.all([
+      readOverview(),
+      listAccessRequests(),
+      countWaiting(),
+      listBugReports(),
+    ])
     return res.status(200).json({
       ...overview,
       accounts: overview.accounts.map(a => ({ ...a, thisMonth: withCost(a.thisMonth), lastMonth: withCost(a.lastMonth) })),
       requests,
+      waiting,
+      bugs,
       free: FREE,
     })
   }
@@ -92,6 +102,10 @@ export async function admin(req: any, res: any, body: Record<string, unknown> | 
   if (!body) return res.status(415).json({ error: 'Send JSON.' })
 
   const { action } = body
+  if (action === 'bug-done' || action === 'bug-open') {
+    const found = await setBugDone(String(body.id ?? ''), action === 'bug-done')
+    return found ? res.status(200).json({ ok: true }) : res.status(404).json({ error: 'That report is no longer there.' })
+  }
   if (action !== 'approve' && action !== 'decline' && action !== 'resend') {
     return res.status(400).json({ error: 'Unknown admin action.' })
   }

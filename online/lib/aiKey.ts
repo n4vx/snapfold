@@ -33,7 +33,7 @@ export const PROVIDERS: readonly AiProvider[] = ['anthropic', 'deepseek']
  * which is also what agent.mjs falls back to for that provider.
  */
 export const DEFAULT_MODELS: Record<AiProvider, string> = {
-  anthropic: 'claude-sonnet-5',
+  anthropic: 'claude-sonnet-5-6',
   deepseek: 'deepseek-chat',
 }
 

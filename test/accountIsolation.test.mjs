@@ -568,7 +568,7 @@ test('two uploads to one account at once both land: the second waits for the fir
 test('two uploads at once cannot slip past the size cap between them', async () => {
   const W = world()
   const one = handFile('CAPPED')
-  process.env.SNAPFOLD_FRIEND_MAX_BYTES = String(Math.floor(one.length * 1.5))
+  process.env.SNAPFOLD_FRIEND_MAX_BYTES = String(Math.floor(one.length * 3))
   try {
     const answers = await Promise.all([
       call('import', { cookie: FRIEND, method: 'POST', body: { files: { [FILE(3)]: one }, final: false } }),
@@ -594,6 +594,99 @@ test('the cap is measured on the stored per-file rows', async () => {
   } finally {
     delete process.env.SNAPFOLD_FRIEND_MAX_BYTES
   }
+})
+
+// ── more history than an account can hold ──────────────────────────────────────
+
+/** `n` one-hand tournaments, one a day from 1 October, all the same size. */
+const OCT = n => `pal/202610${String(n).padStart(2, '0')}_CAP(${n})_real_holdem_no-limit.txt`
+const octFile = n => handFile('CAP' + String(n).padStart(2, '0'))
+const withCap = async (bytes, run) => {
+  process.env.SNAPFOLD_FRIEND_MAX_BYTES = String(bytes * 2) // these files are old: half is their share (historyFiles.ts)
+  try {
+    await run()
+  } finally {
+    delete process.env.SNAPFOLD_FRIEND_MAX_BYTES
+  }
+}
+const sizesOf = files => Object.fromEntries(Object.entries(files).map(([k, t]) => [k, Buffer.byteLength(t)]))
+const post = async (body, creds = { cookie: FRIEND }) => {
+  const res = await call('import', { ...creds, method: 'POST', body })
+  return { code: res.statusCode, ...bodyOf(res) }
+}
+
+test('a history over the cap keeps its most recent files, says so, and is not asked for twice', async () => {
+  // It used to be refused whole: a new player with a big history got nothing in.
+  const W = world()
+  const all = Object.fromEntries([1, 2, 3, 4, 5].map(n => [OCT(n), octFile(n)]))
+  await withCap(Buffer.byteLength(octFile(1)) * 3.5, async () => {
+    const plan = await post({ manifest: sizesOf(all) })
+    assert.deepEqual(plan.need, [OCT(5), OCT(4), OCT(3)], 'newest first')
+    assert.deepEqual([plan.cap.keptFiles, plan.cap.leftOut, plan.cap.leftOutRecent], [3, 2, 0])
+    assert.match(plan.cap.note, /2 files with older hands were left out/)
+    // In two batches, as a big upload arrives.
+    await post({ files: { [OCT(5)]: all[OCT(5)] }, final: false })
+    const last = await post({ files: { [OCT(4)]: all[OCT(4)], [OCT(3)]: all[OCT(3)] }, final: true })
+    assert.deepEqual([last.code, last.files, 'cap' in last], [200, 3, false])
+
+    const again = await post({ manifest: sizesOf(all) })
+    assert.deepEqual(again.need, [], 'the left-out files are not asked for again')
+    assert.equal(again.cap.leftOut, 2, 'and it still says they are out')
+    await Promise.all(W.after)
+  })
+})
+
+test('a full account takes no newer file, says that plainly, and loses nothing', async () => {
+  const W = world()
+  await withCap(Buffer.byteLength(octFile(1)) * 2.5, async () => {
+    await post({ files: { [OCT(1)]: octFile(1), [OCT(2)]: octFile(2) }, final: true })
+    const more = { [OCT(9)]: octFile(9) }
+    const plan = await post({ manifest: sizesOf(more) })
+    assert.deepEqual(plan.need, [])
+    assert.equal(plan.cap.leftOutRecent, 1)
+    assert.match(plan.cap.note, /account is full .*1 file with newer hands could not be added/)
+    // A client that sends it anyway is stopped by the server.
+    const forced = await post({ files: more })
+    assert.equal(forced.code, 413)
+    assert.equal(forced.cap.leftOut, 1)
+    assert.deepEqual(Object.keys(W.db.u5.history).sort(), [OCT(1), OCT(2)])
+    await Promise.all(W.after)
+  })
+})
+
+test('files sent without asking first are cut by the server the same way', async () => {
+  const W = world()
+  await withCap(Buffer.byteLength(octFile(1)) * 2.5, async () => {
+    const r = await post({ files: Object.fromEntries([1, 2, 3].map(n => [OCT(n), octFile(n)])) })
+    assert.deepEqual([r.code, r.added, r.cap.leftOut], [200, 2, 1])
+    assert.deepEqual(Object.keys(W.db.u5.history).sort(), [OCT(2), OCT(3)])
+    await Promise.all(W.after)
+  })
+})
+
+test('his account is asked for everything, in the order offered, with no word of a cap', async () => {
+  world()
+  await withCap(10, async () => {
+    const plan = await post({ manifest: { [OCT(1)]: 500, [OCT(2)]: 500 } }, { authorization: BEARER })
+    assert.deepEqual(plan, { code: 200, need: [OCT(1), OCT(2)], known: 1 })
+  })
+})
+
+test('a last batch with nothing in it still starts the grading of the ones before', async () => {
+  const W = world()
+  await post({ files: { [OCT(1)]: octFile(1) }, final: false })
+  assert.equal(W.after.length, 0)
+  await post({ files: { [OCT(1)]: octFile(1) }, final: true })
+  assert.equal(W.after.length, 1)
+  await Promise.all(W.after)
+})
+
+test("whose folder is whose: only the caller's own players", async () => {
+  const W = world()
+  await post({ files: { 'Old Pal/a.txt': handFile('AAA', 'pal') }, final: false })
+  assert.deepEqual(await post({ accounts: true }), { code: 200, accounts: { pal: 'Old Pal' } })
+  assert.deepEqual([...touched()], ['u5'])
+  assert.equal(W.after.length, 0)
 })
 
 test('one grading run per account: a second trigger leaves, and the first grades what arrived meanwhile', async () => {

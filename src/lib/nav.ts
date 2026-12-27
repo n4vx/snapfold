@@ -127,6 +127,16 @@ export function wantsCoachDock(hash = window.location.hash): boolean {
   return path.split('/')[0] === 'coach' && !isPopout(hash)
 }
 
+/**
+ * Settings has an address but is not a tab: it opens over whichever tab he was
+ * on, and "Back to report" returns there. So it is asked separately from the
+ * NavState, which always names a tab.
+ */
+export const SETTINGS_HREF = '#/settings'
+export function isSettings(hash = window.location.hash): boolean {
+  return hash.replace(/^#\/?/, '').split(/[/?]/)[0] === 'settings'
+}
+
 export function parseHash(hash = window.location.hash): NavState {
   const raw = hash.replace(/^#\/?/, '')
   const [path, query] = raw.split('?')

@@ -46,3 +46,6 @@
 .ad-bar { height: 6px; margin-top: 8px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
 .ad-bar i { display: block; height: 100%; background: var(--gold); }
 .ad-bar.high i { background: var(--grade-bad); }
+
+.ad-req-who .ad-bug-text { white-space: pre-wrap; color: var(--ink); }
+.ad-req-who p.ad-quiet { margin-left: 0; color: var(--ink-3); }

@@ -1,99 +1,11 @@
-// Picking the Winamax folder once, and re-reading it on every refresh after.
+// Sending Winamax hand histories to the hosted app: a dropped folder, zip or .txt
+// files (readDrop), or the same from a button (readPicked).
 //
-// Only matters on the hosted app. The local server has the folder on its own disk
-// and watches it; a browser cannot, and cannot be given a path either. What it can
-// be given is a directory *handle* — and a handle survives being stored in
-// IndexedDB, so the folder is chosen once and re-read with a click from then on.
-//
-// Chromium only: Safari and Firefox have no showDirectoryPicker. There, `canPick`
-// is false and the app says so rather than offering a button that does nothing.
-//
-// Nothing here runs unless the app is hosted, and nothing here changes what the
-// Refresh button means — it still refreshes. It just has more to do first.
+// Only what somebody hands over is read, once. This used to remember a folder and
+// re-read it on every refresh; browsers refuse the folder Winamax keeps its hands
+// in, so that never worked for most people. The Mac app (mac/) is that job now.
 
-const DB = 'snapfold'
-const STORE = 'handles'
-const KEY = 'history-folder'
-
-/** Whether this browser can hold on to a folder at all. */
-export const canPick = typeof (globalThis as any).showDirectoryPicker === 'function'
-
-function idb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1)
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE)
-    }
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
-  })
-}
-
-async function idbGet<T>(key: string): Promise<T | null> {
-  const db = await idb()
-  return new Promise(resolve => {
-    const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(key)
-    req.onsuccess = () => resolve((req.result as T) ?? null)
-    req.onerror = () => resolve(null)
-  })
-}
-
-async function idbPut(key: string, value: unknown): Promise<void> {
-  const db = await idb()
-  await new Promise<void>(resolve => {
-    const tx = db.transaction(STORE, 'readwrite')
-    tx.objectStore(STORE).put(value, key)
-    tx.oncomplete = () => resolve()
-    tx.onerror = () => resolve()
-  })
-}
-
-/** The stored folder, if one was chosen and permission still stands. */
-export async function savedFolder(): Promise<any | null> {
-  if (!canPick) return null
-  const handle = await idbGet<any>(KEY)
-  if (!handle) return null
-  try {
-    // Browsers drop the grant between sessions and hand it back on a gesture, so
-    // "not granted" is the normal state on a fresh visit, not a failure.
-    const state = await handle.queryPermission?.({ mode: 'read' })
-    return state === 'granted' || state === 'prompt' ? handle : null
-  } catch {
-    return null
-  }
-}
-
-/**
- * Ask for the folder. Must be called from a click — browsers require a gesture.
- *
- * Chrome refuses some folders outright, and Winamax's is one of them: anything
- * under ~/Library is answered with "can't open this folder because it contains
- * system files". There is no flag and no workaround from a page, so the useful
- * thing to do is name the alternative rather than repeat the browser's wording.
- */
-export async function pickFolder(): Promise<any | null> {
-  if (!canPick) return null
-  try {
-    const handle = await (globalThis as any).showDirectoryPicker({ id: 'winamax-history', mode: 'read' })
-    await idbPut(KEY, handle)
-    return handle
-  } catch (err: any) {
-    // AbortError is him closing the dialog, which is not a failure.
-    if (err?.name === 'AbortError') return null
-    throw new Error(
-      "Chrome would not open that folder — it refuses some folders Winamax keeps its files in. " +
-        'Copy your account folder (the one named after you) to your Desktop, then choose the copy here.'
-    )
-  }
-}
-
-/** Re-grant if the browser has let the permission lapse. Also needs a gesture. */
-async function ensureRead(handle: any): Promise<boolean> {
-  const state = await handle.queryPermission?.({ mode: 'read' })
-  if (state === 'granted') return true
-  const asked = await handle.requestPermission?.({ mode: 'read' })
-  return asked === 'granted'
-}
+import { heroInText, pairOf } from './historyFiles'
 
 export interface ImportResult {
   scanned: number
@@ -101,7 +13,32 @@ export interface ImportResult {
   hands?: number
   tournaments?: number
   note?: string
+  /** Set when the account's size limit left files out: the server's own sentence. */
+  capNote?: string
 }
+
+/** A .txt somebody handed over, however they did it. */
+export interface Found {
+  /** The folders above it, outermost first; empty for a loose file. */
+  trail: string[]
+  name: string
+  size: number
+  /** The first part of the text — enough to hold the first hand. */
+  head(): Promise<string>
+  text(): Promise<string>
+}
+
+const fromFile = (file: File, trail: string[]): Found => ({
+  trail,
+  name: file.name,
+  size: file.size,
+  head: () => file.slice(0, 65_536).text(),
+  text: () => file.text(),
+})
+
+/** More than any Winamax folder holds: someone dropped their whole disk. */
+const MAX_FILES = 100_000
+const TOO_MANY = 'That folder is far bigger than a Winamax folder. Drop only the one with your Winamax name.'
 
 /**
  * Which account a file belongs to, from the folders above it.
@@ -111,36 +48,129 @@ export interface ImportResult {
  * the same name, and the store keys on `<account>/<file>`. So the account has to
  * survive being read through whatever folder he happened to choose.
  *
- * The trail includes the chosen folder's own name, which is what makes picking
- * one account folder work as well as picking `accounts`. Picking a bare `history`
- * folder cannot work — the account is the folder above it, and the browser gives
- * no way to look upward — so that returns null and is reported rather than
- * guessed. Guessing would key the same files twice under two different names.
+ * Only a `history` folder says which folder is the account: the one above it. A
+ * bare `history`, a renamed copy or a loose file gives no such thing, and that is
+ * null — never the name of whatever folder it was in, which would store the same
+ * file twice under two names. nameFiles() then reads the player out of the file.
  */
 export function accountFor(trail: string[]): string | null {
   const i = trail.lastIndexOf('history')
-  if (i > 0) return trail[i - 1]
-  if (i === 0) return null // picked the history folder itself; the account is above it
-  return trail.length ? trail[trail.length - 1] : null
+  return i > 0 ? trail[i - 1] : null
 }
 
-/** Every .txt under the chosen folder, keyed the way the store keys them. */
-async function collect(dir: any, trail: string[] = [dir.name]): Promise<Record<string, File>> {
-  const out: Record<string, File> = {}
-  for await (const [name, entry] of dir.entries()) {
-    if (entry.kind === 'directory') {
-      Object.assign(out, await collect(entry, [...trail, name]))
+/** An account name the server will take as a key: no separators, no `..`. */
+const asFolder = (name: string) => name.replace(/[/\\]/g, '_').replace(/\.\./g, '__')
+
+/**
+ * Give every file the key the store knows it by: `<account>/<file>`.
+ *
+ * From its folders when they say. When they do not, from the player named inside
+ * the file, which is what Winamax calls the account folder. `accounts` is asked
+ * for then: the folder that player's files are ALREADY stored under, so a file
+ * the account holds keeps its name even if that folder was called something else.
+ * A file from another player never lands on top of one with the same file name.
+ *
+ * A file that names nobody (he was dealt no hand in it) takes the name from its
+ * tournament's other file, then from its folder if everything there agrees.
+ * Failing that it is not sent, and is counted in `skipped`.
+ */
+export async function nameFiles(
+  found: Found[],
+  accounts: () => Promise<Record<string, string>>
+): Promise<{ files: Record<string, Found>; skipped: number }> {
+  const files: Record<string, Found> = {}
+  const put = (account: string, f: Found) => {
+    const key = `${asFolder(account)}/${f.name}`
+    // The same file twice in one drop: Winamax only appends, so longer is newer.
+    if (!files[key] || files[key].size < f.size) files[key] = f
+  }
+
+  const bare: { f: Found; hero: string | null; dir: string; pair: string }[] = []
+  let skipped = 0
+  for (const f of found) {
+    const account = accountFor(f.trail)
+    if (account) {
+      put(account, f)
       continue
     }
-    if (!name.endsWith('.txt')) continue
-    const account = accountFor(trail)
-    if (!account) {
-      throw new Error(
-        'Choose the "accounts" folder (the one holding your account names), not a "history" folder inside it.'
-      )
-    }
-    out[`${account}/${name}`] = await entry.getFile()
+    const head = await f.head()
+    if (!head.includes('Winamax Poker - ')) continue // some other .txt
+    const dir = f.trail.join('/')
+    bare.push({ f, hero: heroInText(head), dir, pair: `${dir}/${pairOf(f.name)}` })
   }
+  if (!bare.length) return { files, skipped }
+
+  const byPair = new Map<string, string>()
+  const byDir = new Map<string, Set<string>>()
+  for (const { hero, dir, pair } of bare) {
+    if (!hero) continue
+    byPair.set(pair, hero)
+    byDir.set(dir, (byDir.get(dir) ?? new Set<string>()).add(hero))
+  }
+  const known = byPair.size ? await accounts() : {}
+  for (const { f, hero, dir, pair } of bare) {
+    const there = byDir.get(dir)
+    const player = hero ?? byPair.get(pair) ?? (there?.size === 1 ? [...there][0] : null)
+    if (player) put(Object.hasOwn(known, player) ? known[player] : player, f)
+    else skipped++
+  }
+  return { files, skipped }
+}
+
+/** The .txt files inside a zip, as if its folders had been dropped. */
+async function unzip(file: File): Promise<Found[]> {
+  const { readZip } = await import('./zip')
+  return (await readZip(file)).map(z => ({
+    trail: z.path.slice(0, -1),
+    name: z.path[z.path.length - 1],
+    size: z.size,
+    head: z.head,
+    text: z.text,
+  }))
+}
+
+const isZip = (name: string) => /\.zip$/i.test(name)
+
+/** What a file or folder button gave: a zip, loose .txt files, or a whole folder. */
+export async function readPicked(files: File[]): Promise<Found[]> {
+  const out: Found[] = []
+  for (const file of files) {
+    // "accounts/novaplays/history/x.txt" from a folder button; empty from a file one.
+    const trail = (file.webkitRelativePath || file.name).split('/').slice(0, -1)
+    if (file.name.endsWith('.txt')) out.push(fromFile(file, trail))
+    else if (!trail.length && isZip(file.name)) out.push(...(await unzip(file)))
+  }
+  return out
+}
+
+/**
+ * What was dropped on the page: folders, zips, loose .txt files, or a mix.
+ *
+ * webkitGetAsEntry is the one way to read a dropped folder that Chrome, Safari
+ * and Firefox share. The browser empties the drop as soon as the event handler
+ * returns, so every entry is taken before the first await.
+ */
+export async function readDrop(drop: DataTransfer): Promise<Found[]> {
+  const entries = [...drop.items].map(i => i.webkitGetAsEntry?.()).filter((e): e is FileSystemEntry => !!e)
+  const out: Found[] = []
+  let seen = 0
+  const walk = async (entry: FileSystemEntry, trail: string[]): Promise<void> => {
+    if (++seen > MAX_FILES) throw new Error(TOO_MANY)
+    if (entry.isDirectory) {
+      const reader = (entry as FileSystemDirectoryEntry).createReader()
+      for (;;) {
+        // A hundred or so at a time; an empty answer is the end.
+        const some = await new Promise<FileSystemEntry[]>((ok, no) => reader.readEntries(ok, no))
+        if (!some.length) return
+        for (const child of some) await walk(child, [...trail, entry.name])
+      }
+    }
+    const zip = !trail.length && isZip(entry.name)
+    if (!zip && !entry.name.endsWith('.txt')) return
+    const file = await new Promise<File>((ok, no) => (entry as FileSystemFileEntry).file(ok, no))
+    out.push(...(zip ? await unzip(file) : [fromFile(file, trail)]))
+  }
+  for (const entry of entries) await walk(entry, [])
   return out
 }
 
@@ -151,14 +181,21 @@ async function collect(dir: any, trail: string[] = [dir.name]): Promise<Record<s
  * to a tournament's file while it is being played, so a file already sent can
  * legitimately come back bigger — size is what notices that, and re-sending the
  * whole file is what handles it.
+ *
+ * An account with a size limit is asked only for the files that fit; which ones
+ * is the server's decision (online/functions/import.ts), and `capNote` says so.
  */
-export async function syncFolder(handle: any): Promise<ImportResult> {
-  if (!(await ensureRead(handle))) throw new Error('Permission to read the folder was declined.')
-
-  const files = await collect(handle)
+export async function sendFiles(found: Found[]): Promise<ImportResult> {
+  const { files, skipped } = await nameFiles(found, async () => (await post({ accounts: true })).accounts ?? {})
   const names = Object.keys(files)
   if (!names.length) {
-    return { scanned: 0, sent: 0, note: 'No .txt files found in that folder.' }
+    return {
+      scanned: 0,
+      sent: 0,
+      note: skipped
+        ? 'Those files do not say which player they belong to. Drop the folder with your Winamax name instead.'
+        : 'No Winamax hand histories found there.',
+    }
   }
 
   const manifest: Record<string, number> = {}
@@ -166,7 +203,10 @@ export async function syncFolder(handle: any): Promise<ImportResult> {
 
   const plan = await post({ manifest })
   const need: string[] = plan.need ?? []
-  if (!need.length) return { scanned: names.length, sent: 0, note: 'Already up to date.' }
+  let capNote: string | undefined = plan.cap?.note
+  if (!need.length) {
+    return { scanned: names.length, sent: 0, note: capNote ? undefined : 'Already up to date.', capNote }
+  }
 
   // Batched, because a serverless request body has a ceiling and a season's
   // history will eventually exceed it. Small enough to stay well under, large
@@ -176,24 +216,29 @@ export async function syncFolder(handle: any): Promise<ImportResult> {
   let last: any = null
   let batch: Record<string, string> = {}
   let bytes = 0
+  const flush = async (final: boolean) => {
+    const answer = await post({ files: batch, final })
+    // The limit can still bite here: another upload took the room meanwhile.
+    if (answer.cap) capNote = answer.cap.note
+    sent += Object.keys(batch).length - (answer.cap?.leftOut ?? 0)
+    if (answer.hands != null) last = answer
+    batch = {}
+    bytes = 0
+  }
   for (const key of need) {
     const text = await files[key].text()
-    if (bytes && bytes + text.length > LIMIT) {
-      last = await post({ files: batch, final: false })
-      batch = {}
-      bytes = 0
-    }
+    if (bytes && bytes + text.length > LIMIT) await flush(false)
     batch[key] = text
     bytes += text.length
-    sent++
   }
-  if (Object.keys(batch).length) last = await post({ files: batch })
+  await flush(true)
 
   return {
     scanned: names.length,
     sent,
     hands: last?.hands,
     tournaments: last?.tournaments,
+    capNote,
   }
 }
 
@@ -204,6 +249,7 @@ async function post(body: unknown): Promise<any> {
     body: JSON.stringify(body),
   })
   const json = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(json.error || `Import failed (HTTP ${res.status})`)
+  // 413 with a `cap` is "none of these fit", which is an answer, not a failure.
+  if (!res.ok && !json.cap) throw new Error(json.error || `Import failed (HTTP ${res.status})`)
   return json
 }

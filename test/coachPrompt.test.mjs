@@ -49,3 +49,12 @@ test('a long thread drops its oldest messages in jumps, never under forty kept',
   }
   assert.equal(moves, 8)
 })
+
+test('one hand gets medium thinking, a tournament or a night gets high', async () => {
+  const { effortFor } = await import('../server/coach/agent.mjs')
+  assert.equal(effortFor('hand_wx_1', 'wx:1'), 'medium')
+  assert.equal(effortFor('tournament_x', null), 'high')
+  assert.equal(effortFor('session_2026-12-27', null), 'high')
+  assert.equal(effortFor('tournament_x', 'wx:1'), 'medium')
+  assert.equal(effortFor('global', null), 'medium')
+})

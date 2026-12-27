@@ -38,6 +38,8 @@ type Msg =
   | { type: 'turn'; from: string; scope: string; busy: boolean; text: string; actions: CoachAction[] }
   /** A window that has just opened a conversation, asking whether anyone is writing on it. */
   | { type: 'ask'; from: string; scope: string }
+  /** The coach holding the stream was closed mid-answer. The answer still lands in the thread. */
+  | { type: 'gone'; from: string; scope: string }
   /** The Stop button, pressed in a window that is not holding the stream. */
   | { type: 'stop'; scope: string }
 
@@ -100,6 +102,8 @@ export function usePublishTurn(from: string, scope: string, own: Own, onStop: ()
     }
     ch.addEventListener('message', onMessage)
     return () => {
+      const { busy, scope: writing } = latest.current
+      if (busy) ch.postMessage({ type: 'gone', from: latest.current.from, scope: writing })
       ch.removeEventListener('message', onMessage)
       ch.close()
       chan.current = null
@@ -134,6 +138,8 @@ export function useLiveTurn(from: string, scope: string, onSettled: () => void):
     if (!ch) return
     const onMessage = (e: MessageEvent<Msg>) => {
       const m = e.data
+      // Not settled: whoever listens goes on waiting for the thread itself.
+      if (m?.type === 'gone' && m.scope === scope && m.from !== from) return setLive(null)
       if (m?.type !== 'turn' || m.scope !== scope) return
       // Its own answer, heard through its own other channel. Not elsewhere.
       if (m.from === from) return

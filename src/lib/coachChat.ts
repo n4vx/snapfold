@@ -374,6 +374,24 @@ export function threadSubtitle(t: ThreadSummary): string {
   return said
 }
 
+/** How long after a question its answer may still be on the way. */
+export const REPLY_WAIT_MS = 3 * 60 * 1000
+
+/**
+ * Whether a thread just read back ends on a question still being answered.
+ *
+ * The server finishes an answer even when the page that asked has gone (the
+ * column closed because he popped the coach out, a reload), so a recent question
+ * with nothing under it means "wait", not "nobody is working on it". Only a
+ * message from the stored thread carries `at`; one typed on this page does not,
+ * and this page knows its own state.
+ */
+export function awaitingReply(turns: CoachTurn[], now: number): boolean {
+  const last = turns.at(-1)
+  if (last?.role !== 'user' || !last.at) return false
+  return now - Date.parse(last.at) < REPLY_WAIT_MS
+}
+
 export async function fetchThread(scope: string): Promise<CoachTurn[]> {
   const res = await fetch(`/api/coach/thread?scope=${encodeURIComponent(scope)}`)
   if (!res.ok) throw new Error(`Could not load the conversation (HTTP ${res.status}).`)

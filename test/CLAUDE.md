@@ -81,6 +81,14 @@ wrong in a way that did not throw, and the header says which:
   and every coach route, on a store stub that logs whose rows each call named.
   Also: his pre-accounts cookie still works, a new account is empty rather than
   a 404, and a friend's history past the size cap is a 413 with nothing written.
+  And the size cap: over it the newest files that fit are kept and the rest named,
+  a full account loses nothing, and left-out files are not asked for again.
+- `historyFiles.test.mjs` — which files stay when an account is full. A clean cut
+  by date, a tournament never without its summary, the same answer every time.
+- `importerAccount.test.mjs` — one file, one name, however it was handed over:
+  accounts folder, bare `history`, zip or loose file.
+- `zip.test.mjs` — the zip reader does not believe the zip: names that climb out,
+  sizes that lie, and a small file that unpacks to a huge one.
 - `readPage.test.mjs` — the coach's link reader is not a way into a private
   network: disguised addresses, names and redirects that lead inside, endless pages.
 - `coachPrompt.test.mjs` — the coach's prompt repeats byte for byte from one

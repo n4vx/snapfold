@@ -48,6 +48,21 @@ const COACH_USAGE_SCHEMA = `
   )`
 const COACH_USAGE_INDEX = `create index if not exists coach_usage_at on coach_usage (at)`
 
+/** One row per "Report a bug". Every word in it but `data_id` and `email` came from a browser: text, never markup. */
+const BUG_SCHEMA = `
+  create table if not exists bug_reports (
+    id         bigserial   primary key,
+    data_id    text        not null,
+    email      text,
+    text       text        not null,
+    page       text,
+    hand       text,
+    version    text,
+    browser    text,
+    created_at timestamptz not null default now(),
+    done_at    timestamptz
+  )`
+
 let ready: Promise<any> | null = null
 async function db() {
   const sql = await adminDb()
@@ -56,6 +71,7 @@ async function db() {
       await sql.query(REQUESTS_SCHEMA)
       await sql.query(COACH_USAGE_SCHEMA)
       await sql.query(COACH_USAGE_INDEX)
+      await sql.query(BUG_SCHEMA)
     })().catch((err: unknown) => {
       ready = null
       throw err
@@ -89,21 +105,18 @@ const requestFrom = (r: any): AccessRequest => ({
 })
 
 /**
- * Keep a request. `full` when `perDay` arrived in the last 24 hours; `known`
- * when the address already has an account or already asked, and nothing is
- * written; otherwise `new`, with how many arrived in the last day, this one
- * included (what caps the emails to him).
+ * Keep a request, however many came before it: nobody who asks is turned away.
+ * `known` when the address already has an account or already asked, and nothing
+ * is written; otherwise `new`, with how many arrived in the last day, this one
+ * included (what caps the emails to him). The count stops at `countTo`, so a
+ * viral day does not count the whole table once per request.
  */
 export async function saveAccessRequest(
   email: string,
   note: string | null,
-  perDay: number
-): Promise<{ state: 'new'; today: number } | { state: 'known' } | { state: 'full' }> {
+  countTo: number
+): Promise<{ state: 'new'; today: number } | { state: 'known' }> {
   const sql = await db()
-  const today = num(
-    rowsOf<any>(await sql.query(`select count(*)::int as n from access_requests where created_at > now() - interval '1 day'`))[0]?.n
-  )
-  if (today >= perDay) return { state: 'full' }
   const r = rowsOf<any>(
     await sql.query(
       `insert into access_requests (email, note)
@@ -112,7 +125,15 @@ export async function saveAccessRequest(
       [normaliseEmail(email), note]
     )
   )
-  return r[0] ? { state: 'new', today: today + 1 } : { state: 'known' }
+  if (!r[0]) return { state: 'known' }
+  const today = rowsOf<any>(
+    await sql.query(
+      `select count(*)::int as n from
+         (select 1 from access_requests where created_at > now() - interval '1 day' limit $1::int) t`,
+      [countTo]
+    )
+  )
+  return { state: 'new', today: num(today[0]?.n) }
 }
 
 export async function findAccessRequest(id: string): Promise<AccessRequest | null> {
@@ -132,12 +153,82 @@ export async function markInvited(id: string): Promise<void> {
   await sql.query('update access_requests set invited_at = now() where id = $1::bigint', [id])
 }
 
+/** Everyone still waiting, including those past the end of the list below. */
+export async function countWaiting(): Promise<number> {
+  const sql = await db()
+  return num(rowsOf<any>(await sql.query(`select count(*)::int as n from access_requests where status = 'pending'`))[0]?.n)
+}
+
 export async function listAccessRequests(): Promise<AccessRequest[]> {
   const sql = await db()
   const r = rowsOf<any>(
-    await sql.query(`select * from access_requests order by (status = 'pending') desc, created_at desc limit 200`)
+    await sql.query(`select * from access_requests order by (status = 'pending') desc, created_at desc limit 1000`)
   )
   return r.map(requestFrom)
+}
+
+// ── bug reports ───────────────────────────────────────────────────────────────
+
+export interface BugReport {
+  id: string
+  email: string | null
+  text: string
+  page: string | null
+  hand: string | null
+  version: string | null
+  browser: string | null
+  createdAt: string
+  doneAt: string | null
+}
+
+/** Keep a report. `today` counts the last day's, this one included, up to `countTo`. */
+export async function saveBugReport(
+  r: { dataId: string } & Omit<BugReport, 'id' | 'createdAt' | 'doneAt'>,
+  countTo: number
+): Promise<{ today: number }> {
+  const sql = await db()
+  await sql.query(
+    `insert into bug_reports (data_id, email, text, page, hand, version, browser) values ($1, $2, $3, $4, $5, $6, $7)`,
+    [asDataId(r.dataId), r.email, r.text, r.page, r.hand, r.version, r.browser]
+  )
+  const today = rowsOf<any>(
+    await sql.query(
+      `select count(*)::int as n from
+         (select 1 from bug_reports where created_at > now() - interval '1 day' limit $1::int) t`,
+      [countTo]
+    )
+  )
+  return { today: num(today[0]?.n) }
+}
+
+/** Open ones first, newest first. */
+export async function listBugReports(): Promise<BugReport[]> {
+  const sql = await db()
+  const rows = rowsOf<any>(
+    await sql.query(`select * from bug_reports order by (done_at is null) desc, created_at desc limit 500`)
+  )
+  return rows.map(r => ({
+    id: String(r.id),
+    email: r.email ?? null,
+    text: r.text,
+    page: r.page ?? null,
+    hand: r.hand ?? null,
+    version: r.version ?? null,
+    browser: r.browser ?? null,
+    createdAt: iso(r.created_at)!,
+    doneAt: iso(r.done_at),
+  }))
+}
+
+/** False when there is no such report. */
+export async function setBugDone(id: string, done: boolean): Promise<boolean> {
+  if (!/^\d{1,18}$/.test(id)) return false
+  const sql = await db()
+  const r = await sql.query(
+    `update bug_reports set done_at = case when $2::boolean then now() else null end where id = $1::bigint returning id`,
+    [id, done]
+  )
+  return rowsOf<any>(r).length > 0
 }
 
 // ── what the coach used ───────────────────────────────────────────────────────

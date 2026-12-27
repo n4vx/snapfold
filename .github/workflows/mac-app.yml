@@ -1,0 +1,26 @@
+# Builds the Mac app from this repository and publishes it as a release.
+# Runs when a tag like mac-v1.0 is pushed.
+name: Mac app
+on:
+  push:
+    tags: ['mac-v*']
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+jobs:
+  build:
+    # The private copy of this code must never publish a release.
+    if: github.repository == 'n4vx/snapfold'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag matches mac/VERSION
+        run: test "$GITHUB_REF_NAME" = "mac-v$(cat mac/VERSION)"
+      - run: bash mac/build.sh --test
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: mac/build/Snapfold.dmg
+      - run: gh release create "$GITHUB_REF_NAME" mac/build/Snapfold.dmg --title "Snapfold for Mac $(cat mac/VERSION)" --notes "How to install, and what it reads: https://github.com/n4vx/snapfold/tree/main/mac"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -6,6 +6,16 @@
 //   POST { manifest: { "account/file.txt": bytes } }  -> { need: [...] }
 //   POST { files:    { "account/file.txt": text } }   -> { hands, added, ... }
 //
+// And one question, for a file that arrives without its account folder (a bare
+// `history` folder, a loose .txt). The account is part of its key, so guessing it
+// would store the same file twice:
+//
+//   POST { accounts: true }  -> { accounts: { "<player>": "<account>" } }
+//
+// is the folder each player's files are already stored under. The client reads the
+// player from the file ("Dealt to X [", "Player : X") and uses that folder, or the
+// player's own name when it is not listed — which is what Winamax names it.
+//
 // The manifest step compares sizes against what is already stored. Winamax only
 // ever appends to a history file, so a size that moved means new hands in a
 // tournament already known, and a name that is absent means a tournament that is
@@ -21,10 +31,19 @@
 // (online/lib/account.ts). For anyone but him, two more things happen:
 //
 //   - a size cap. The whole raw history of a friend's account may not pass
-//     SNAPFOLD_FRIEND_MAX_BYTES (5 MB unless set) — measured on history_files,
-//     the per-file rows, before anything is written, and answered 413 with a
-//     sentence a person can act on. Storage and grading CPU are paid from one
-//     free plan, and the quota has run out before.
+//     SNAPFOLD_FRIEND_MAX_BYTES (5 MB unless set), measured on history_files,
+//     the per-file rows, before anything is written. Storage and grading CPU
+//     are paid from one free plan, and the quota has run out before.
+//     Over it, the most recent files that fit are kept and the rest left out
+//     (src/lib/historyFiles.ts, fitMostRecent). Nothing stored is ever removed
+//     to make room, so a full account takes no new files and says so.
+//     The choice is made in step one: `need` lists only files that fit, newest
+//     first, so a client that just sends what is needed is already right. Step
+//     two makes the same choice again on the real bytes. Either answer then has
+//       cap: { maxBytes, usedBytes, keptFiles, leftOut, leftOutRecent, note }
+//     — `note` is a sentence to show as it is; `cap` is absent when everything
+//     fit. A `files` step where nothing at all fits is a 413 with the same `cap`
+//     beside `error`, and stores nothing.
 //   - grading. His Mac's script drives grading for him (scripts/grade-online.mjs);
 //     nobody else has one, so after answering, this grades whatever of their
 //     history is not graded yet (online/lib/gradeRun.ts, gradePending): after
@@ -61,6 +80,7 @@ import { afterResponse } from '../lib/afterResponse'
 import { gradePending } from '../lib/gradeRun'
 import { parseHandFile, parseHistoryDirs } from '../../server/parser.mjs'
 import { sourceKeyOf } from '../../server/analyze.mjs'
+import { accountsByHero, capReport, fitMostRecent, megabytes } from '../../src/lib/historyFiles'
 
 const HISTORY = 'history.json.gz'
 const DATA = 'data.json.gz'
@@ -158,6 +178,15 @@ function reparse(raw: Files) {
   }
 }
 
+/** Bytes per stored file: the per-file rows, plus anything only the payload has. */
+async function heldBytes(dataId: DataId, stored: Files): Promise<Map<string, number>> {
+  const held = new Map((await listHistoryFiles(dataId)).map(f => [f.file, f.bytes]))
+  for (const [key, text] of Object.entries(stored)) {
+    if (!held.has(key)) held.set(key, Buffer.byteLength(text, 'utf8'))
+  }
+  return held
+}
+
 export default async function handler(req: any, res: any) {
   try {
     if (String(req.method ?? '').toUpperCase() !== 'POST') {
@@ -166,13 +195,30 @@ export default async function handler(req: any, res: any) {
     const { dataId, owner } = requireAccount(req)
     const body = req.body ?? {}
 
+    // ——— whose files are under which account ———
+    if (body.accounts === true) {
+      const stored = (await readPayload<Files>(dataId, HISTORY)) ?? {}
+      return res.status(200).json({ accounts: accountsByHero(stored) })
+    }
+
     // ——— step one: what is missing or has grown ———
     if (body.manifest && typeof body.manifest === 'object') {
       const stored = (await readPayload<Files>(dataId, HISTORY)) ?? {}
-      const need: string[] = []
-      for (const [key, size] of Object.entries(body.manifest as Record<string, number>)) {
+      const manifest = body.manifest as Record<string, number>
+      let need: string[] = []
+      for (const [key, size] of Object.entries(manifest)) {
         const have = stored[key]
         if (have === undefined || Buffer.byteLength(have, 'utf8') !== Number(size)) need.push(key)
+      }
+      // Ask only for what the account has room for.
+      let cap = null
+      if (!owner && need.length) {
+        const max = friendMaxBytes()
+        const held = await heldBytes(dataId, stored)
+        const offered = Object.fromEntries(need.map(k => [k, Math.max(0, Number(manifest[k]) || 0)]))
+        const fit = fitMostRecent(held, offered, max)
+        need = fit.keep
+        cap = capReport(held, fit, max)
       }
       // Nothing to send means nothing new — but maybe grading that the last
       // upload ran out of time for. Picked up here, quietly.
@@ -184,7 +230,7 @@ export default async function handler(req: any, res: any) {
       ) {
         gradeLater(dataId)
       }
-      return res.status(200).json({ need, known: Object.keys(stored).length })
+      return res.status(200).json({ need, known: Object.keys(stored).length, ...(cap ? { cap } : {}) })
     }
 
     // ——— step two: take the files and rebuild ———
@@ -211,48 +257,54 @@ async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final:
   // that held it, and writing that back would drop its files.
   const stored = (await readPayload<Files>(dataId, HISTORY)) ?? {}
 
-  let added = 0
-  const changed: { file: string; text: string; sourceKey: string; hands: number }[] = []
+  let texts: [string, string][] = []
   for (const [key, text] of Object.entries(incoming)) {
     // The key becomes a storage path and a hand id's file field, so it is
     // checked rather than trusted.
     if (typeof text !== 'string' || key.includes('..') || key.startsWith('/')) continue
-    if (stored[key] !== text) {
-      added++
-      const name = key.slice(key.indexOf('/') + 1)
-      changed.push({
-        file: key,
-        text,
-        sourceKey: sourceKeyOf(Buffer.from(text, 'utf8')),
-        hands: name.endsWith('_summary.txt') ? 0 : parseHandFile(text, name).hands.length,
-      })
-    }
-    stored[key] = text
+    if (stored[key] !== text) texts.push([key, text])
   }
-  if (!added) {
+  // The last batch can bring nothing new and still be the one that was to start
+  // the grading of those before it.
+  const gradeEarlierBatches = () => !owner && final === true && gradeLater(dataId)
+  if (!texts.length) {
+    gradeEarlierBatches()
     return res.status(200).json({ added: 0, note: 'nothing changed' })
   }
 
+  let cap = null
   if (!owner) {
-    // The history as it would stand after this upload, measured before any
-    // of it is written: over the cap, nothing is stored. Measured on the
-    // per-file rows — what is graded and kept — with this upload's files in
-    // place of the rows they replace.
-    const sizes = new Map((await listHistoryFiles(dataId)).map(f => [f.file, f.bytes]))
-    for (const [key, text] of Object.entries(stored)) {
-      if (key in incoming || !sizes.has(key)) sizes.set(key, Buffer.byteLength(text, 'utf8'))
-    }
-    const total = [...sizes.values()].reduce((n, b) => n + b, 0)
+    // Chosen before any of it is written, with this upload's files in place of
+    // the rows they replace.
     const max = friendMaxBytes()
-    if (total > max) {
-      const mb = (b: number) => (b / 1024 / 1024).toFixed(1)
+    const held = await heldBytes(dataId, stored)
+    const offered = Object.fromEntries(texts.map(([key, text]) => [key, Buffer.byteLength(text, 'utf8')]))
+    const fit = fitMostRecent(held, offered, max)
+    cap = capReport(held, fit, max)
+    if (!fit.keep.length) {
+      gradeEarlierBatches()
+      const total = [...new Map([...held, ...Object.entries(offered)]).values()].reduce((n, b) => n + b, 0)
       return res.status(413).json({
-        error: `That would make your history ${mb(total)} MB, and an account can hold ${mb(max)} MB. Upload fewer files — your most recent sessions first.`,
+        error: `That would make your history ${megabytes(total)}, and an account can hold ${megabytes(max)}. Nothing was added; everything already saved is still there.`,
         bytes: total,
         maxBytes: max,
+        cap,
       })
     }
+    const keep = new Set(fit.keep)
+    texts = texts.filter(([key]) => keep.has(key))
   }
+
+  const changed = texts.map(([key, text]) => {
+    const name = key.slice(key.indexOf('/') + 1)
+    return {
+      file: key,
+      text,
+      sourceKey: sourceKeyOf(Buffer.from(text, 'utf8')),
+      hands: name.endsWith('_summary.txt') ? 0 : parseHandFile(text, name).hands.length,
+    }
+  })
+  for (const [key, text] of texts) stored[key] = text
 
   const data = reparse(stored)
   await writePayload(dataId, HISTORY, stored, {})
@@ -266,11 +318,12 @@ async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final:
   const grading = !owner && (typeof final === 'boolean' ? final : true) && gradeLater(dataId)
 
   return res.status(200).json({
-    added,
+    added: texts.length,
     files: Object.keys(stored).length,
     hands: data.hands.length,
     tournaments: data.tournaments.length,
     duplicates: data.duplicates,
     ...(owner ? {} : { grading }),
+    ...(cap ? { cap } : {}),
   })
 }
