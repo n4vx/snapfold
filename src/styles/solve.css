@@ -1,0 +1,157 @@
+/* The on-demand solve card (src/components/SolveSpotCard.tsx) and the library
+   of solved spots. Sits inside a decision card in the replayer and inside a
+   coach reply, so it is sized to a column, not a page — and works at 375px. */
+.sv-card {
+  margin-top: 8px; padding: 10px 11px; border-radius: 9px;
+  border: 1px solid var(--border); background: #ffffff05;
+  font-size: 12.5px; line-height: 1.5; color: var(--ink-2);
+  cursor: default; min-width: 0;
+}
+.sv-card .mono, .sv-card .mono * { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.sv-refused { border-style: dashed; }
+.sv-refused b { color: var(--ink); }
+.sv-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.sv-title {
+  font-size: 10px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold-bright);
+}
+.sv-chipev {
+  font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 5px;
+  color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); background: color-mix(in srgb, var(--warn) 7%, transparent);
+}
+.sv-muted { color: var(--ink-3); }
+.sv-card .small { font-size: 11px; }
+.sv-error { color: var(--neg); margin: 4px 0; }
+.sv-start { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.sv-btn {
+  background: none; border: 1px solid var(--border); border-radius: 7px;
+  padding: 4px 11px; color: var(--ink-2); cursor: pointer;
+  font-family: var(--font-body); font-size: 12px; font-weight: 600;
+  transition: color 0.15s, border-color 0.15s;
+}
+.sv-btn:hover { color: var(--ink); border-color: var(--border-strong); }
+.sv-btn.sv-go { color: var(--gold-bright); border-color: var(--gold-dim); background: color-mix(in srgb, var(--gold) 9%, transparent); padding: 6px 14px; }
+.sv-btn.danger { color: var(--neg); border-color: var(--neg); }
+
+.sv-running { display: flex; flex-direction: column; gap: 6px; }
+.sv-bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.sv-bar-fill { height: 100%; background: var(--gold); transition: width 0.3s ease-out; }
+.sv-run-line { display: flex; align-items: center; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
+
+.sv-result { display: flex; flex-direction: column; gap: 10px; }
+.sv-sec h5 {
+  margin: 0 0 5px; font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3);
+}
+.sv-verdict { padding: 5px 8px; border-left: 2px solid var(--border-strong); background: #ffffff06; border-radius: 6px; margin-bottom: 6px; }
+.sv-verdict.ok { border-left-color: var(--pos); }
+.sv-verdict.ok b { color: var(--pos); }
+.sv-verdict.ko { border-left-color: var(--neg); }
+.sv-verdict.ko b { color: var(--neg); }
+
+.sv-acts { width: 100%; border-collapse: collapse; }
+.sv-acts td { padding: 2px 4px; border-bottom: 1px solid #ffffff08; }
+.sv-acts td:not(:first-child) { text-align: right; white-space: nowrap; }
+.sv-acts tr.you td { color: var(--ink); font-weight: 700; }
+.sv-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: baseline; }
+.sv-tag {
+  margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: 9.5px; font-weight: 800;
+  letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--border-strong); color: var(--ink-2);
+}
+.sv-tag.best { color: var(--gold-bright); border-color: var(--gold-dim); }
+
+.sv-stack { display: flex; height: 14px; border-radius: 4px; overflow: hidden; background: var(--surface-2); }
+.sv-stack > div { height: 100%; }
+.sv-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 5px; font-size: 11.5px; }
+
+.sv-toggle {
+  background: none; border: none; padding: 0; cursor: pointer; color: var(--ink-2);
+  font-family: var(--font-body); font-size: 12px; font-weight: 700;
+}
+.sv-grid {
+  display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 1px;
+  margin: 6px 0 4px; max-width: 420px;
+}
+.sv-cell {
+  aspect-ratio: 1; min-width: 0; padding: 0; border: none; border-radius: 2px; cursor: pointer;
+  font-family: var(--font-mono); font-size: clamp(7px, 2.1vw, 9.5px); font-weight: 700; line-height: 1;
+  color: #fff; text-shadow: 0 0 2px #000a; background: var(--surface-2); overflow: hidden;
+}
+.sv-cell.empty { color: var(--ink-3); text-shadow: none; opacity: 0.55; }
+.sv-cell.hero { outline: 2px solid var(--gold-bright); outline-offset: -2px; }
+.sv-cell.on { outline: 2px solid var(--ink); outline-offset: -2px; }
+.sv-combos { margin-top: 6px; overflow-x: auto; }
+.sv-combos h6 { margin: 0 0 4px; font-size: 12px; color: var(--ink); }
+.sv-combos table { border-collapse: collapse; font-size: 11px; }
+.sv-combos th, .sv-combos td { padding: 2px 6px; text-align: right; white-space: nowrap; }
+.sv-combos th:first-child, .sv-combos td:first-child { text-align: left; }
+.sv-combos tr.you td { color: var(--ink); font-weight: 700; }
+.sv-ev { color: var(--ink-3); }
+
+.sv-assume ul { margin: 0; padding-left: 16px; }
+.sv-assume li { margin: 1px 0; }
+.sv-assume .k { color: var(--ink-3); }
+.sv-sizes { font-size: 11px; }
+.sv-approx { color: var(--warn); }
+.sv-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sv-spacer { flex: 1; }
+
+/* The "Solve" affordance in a decision card's situation row, beside the
+   source label (or at the row's end when there is none). Hidden until the card
+   is hovered or current, like the grade correction: a button on every card was
+   clutter. A solved or open one always shows. On a touch screen it always shows. */
+.rp-solvebtn {
+  margin-left: auto; flex: none; align-self: center;
+  padding: 1px 8px; border-radius: 6px; cursor: pointer;
+  font: 700 11px var(--font-body); letter-spacing: 0.02em;
+  background: none; border: 1px solid var(--gold-dim); color: var(--gold);
+  opacity: 0; transition: opacity 0.15s, background 0.15s;
+}
+.rp-dsrc + .rp-solvebtn { margin-left: 0; }
+.rp-dcard:hover .rp-solvebtn, .rp-dcard.cur .rp-solvebtn, .rp-solvebtn:focus-visible,
+.rp-solvebtn.on, .rp-solvebtn.done, .rp-solvebtn.unchecked { opacity: 1; }
+.rp-solvebtn:hover, .rp-solvebtn.on { background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.rp-solvebtn.unchecked { color: var(--warn); border-color: var(--warn); }
+@media (hover: none) { .rp-solvebtn { opacity: 1; } }
+.rp-dsolve { cursor: default; }
+
+/* The library: solved spots, in the replayer's hand browser. */
+.sv-lib-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px;
+  padding: 7px 9px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 12px;
+}
+.sv-lib-row:hover { background: #ffffff06; }
+.sv-lib-row .nm { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-lib-row .st { color: var(--ink-3); font-size: 11px; grid-column: 1; }
+.sv-lib-row .loss { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-family: var(--font-mono); font-size: 12px; }
+.sv-lib-row .loss.ok { color: var(--pos); }
+.sv-lib-row .loss.ko { color: var(--neg); }
+.sv-folded { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
+
+/* A range square's hover card: its mix and EV per action, instant. Mouse only
+   (the tap-to-open table serves a phone). Never takes the pointer, so moving
+   across the grid is not interrupted by it. */
+.sv-grid { position: relative; }
+.sv-hover {
+  position: absolute; z-index: 5; width: 250px; transform: translateY(-100%);
+  padding: 8px 10px; border-radius: 9px; pointer-events: none;
+  background: var(--panel, var(--surface-2)); border: 1px solid var(--border-strong);
+  box-shadow: 0 8px 24px #0008; font-size: 11.5px; color: var(--ink-2);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.sv-hover.below { transform: none; }
+.sv-hover-h { margin-bottom: 2px; }
+.sv-hover-h b { color: var(--ink); font-family: var(--font-mono); }
+.sv-hover-row { display: grid; grid-template-columns: 8px minmax(64px, 1fr) 34px 32px 54px; align-items: center; gap: 6px; }
+.sv-hover-row .sv-dot { margin: 0; }
+.sv-hover-row .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.sv-hover-row .bar { height: 5px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.sv-hover-row .bar span { display: block; height: 100%; }
+.sv-hover-row .pc, .sv-hover-row .ev { text-align: right; }
+.sv-hover-row .ev { color: var(--ink-3); }
+.sv-hover-row.off { opacity: 0.45; }
+@media (hover: none) { .sv-hover { display: none; } }
+
+/* A decision graded by its solve: the app's own reasoning stays on the card,
+   quieter and named as the app's, so it never reads as the current verdict. */
+.rp-dverdict.app { color: var(--ink-3); }
+.rp-dverdict.app b { opacity: 0.75; }
+.rp-dverdict-k { color: var(--ink-3); }

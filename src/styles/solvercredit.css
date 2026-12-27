@@ -1,0 +1,21 @@
+/* The solver's credits and source link, shown from the words about it
+   (src/components/SolverCredit.tsx). Quiet until reached for. */
+.scr { position: relative; display: inline; }
+.scr-words {
+  display: inline; padding: 0; margin: 0; border: none; background: none; cursor: help;
+  font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit;
+  text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+}
+.scr-words:hover, .scr-words[aria-expanded='true'] { text-decoration-color: currentColor; }
+.scr-pop {
+  position: fixed; z-index: 1000;
+  display: flex; flex-direction: column; gap: 4px;
+  width: max-content; max-width: min(300px, 80vw);
+  padding: 9px 11px; border-radius: 9px;
+  background: var(--panel, var(--surface-2, #1d1a26)); border: 1px solid var(--border-strong, #ffffff30);
+  box-shadow: 0 8px 24px #0008;
+  font: 400 12.5px/1.45 var(--font-body, system-ui); letter-spacing: normal; text-transform: none;
+  color: var(--ink-2, #cfcadb); text-align: left;
+}
+.scr-pop a { color: var(--gold, #c9b6ff); text-underline-offset: 2px; }

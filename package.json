@@ -1,0 +1,48 @@
+{
+  "name": "snapfold",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Snapfold — local poker lab for Winamax hand histories: replayer, equity, GTO charts, stats",
+  "scripts": {
+    "dev": "concurrently -k -n server,vite \"node --disable-warning=ExperimentalWarning server/index.mjs\" \"vite\"",
+    "build": "vite build && node scripts/build-functions.mjs",
+    "start": "npm run build && node --disable-warning=ExperimentalWarning server/index.mjs",
+    "serve": "node --disable-warning=ExperimentalWarning server/index.mjs",
+    "analyze": "node server/analyze.mjs",
+    "test": "node --disable-warning=ExperimentalWarning --test",
+    "lessons": "node scripts/build-lessons-page.mjs",
+    "coach": "node scripts/coach-brief.mjs",
+    "coach:chat": "node --disable-warning=ExperimentalWarning scripts/coach-chat.mjs",
+    "coach:migrate": "node --disable-warning=ExperimentalWarning scripts/coach-migrate.mjs",
+    "eval:opener": "node --disable-warning=ExperimentalWarning scripts/eval-opener.mjs",
+    "coach:reindex": "node --disable-warning=ExperimentalWarning scripts/coach-reindex.mjs",
+    "build:functions": "node scripts/build-functions.mjs",
+    "push": "node scripts/upload-hands.mjs",
+    "push:watch": "node scripts/upload-hands.mjs --watch"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.36",
+    "@ai-sdk/deepseek": "^3.0.26",
+    "@anthropic-ai/sdk": "^0.116.0",
+    "@fontsource-variable/bricolage-grotesque": "^5.2.5",
+    "@fontsource-variable/schibsted-grotesk": "^5.2.5",
+    "@fontsource/ibm-plex-mono": "^5.2.5",
+    "@neondatabase/serverless": "^1.1.0",
+    "ai": "^7.0.58",
+    "express": "^4.21.2",
+    "framer-motion": "^12.43.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.1",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}

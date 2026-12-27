@@ -1,0 +1,144 @@
+/* Review tab — tournament report */
+.rv-head { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.rv-title { font-family: var(--font-display); font-size: 25px; font-weight: 740; letter-spacing: -0.03em; line-height: 1.15; }
+
+.rv-scorebar {
+  flex: 1; min-width: 160px; height: 10px; border-radius: 5px; overflow: hidden;
+  display: flex; gap: 2px; background: var(--surface-2);
+}
+.rv-scorebar .seg { min-width: 2px; }
+.rv-scorebar .seg.good { background: var(--grade-good); }
+.rv-scorebar .seg.warn { background: var(--grade-close); }
+.rv-scorebar .seg.bad { background: var(--grade-bad); }
+
+.rv-counts { display: flex; align-items: center; gap: 14px; font-size: 13px; font-weight: 600; flex-wrap: wrap; }
+.rv-count {
+  background: none; border: none; padding: 0; cursor: pointer;
+  font-family: inherit; font-size: inherit; font-weight: inherit;
+  border-bottom: 1px solid transparent; transition: border-color 0.15s;
+}
+.rv-count:hover { border-bottom-color: currentColor; }
+.rv-count.good { color: var(--grade-good); }
+.rv-count.debatable { color: var(--grade-close); }
+.rv-count.mistake { color: var(--grade-bad); }
+
+/* ——— the decision list's three lenses ——— */
+.rv-lens { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+.rv-lens-btn {
+  background: var(--panel); cursor: pointer;
+  border: 1px solid var(--border); border-radius: 9px;
+  color: var(--ink-2); font-family: var(--font-body);
+  font-size: 12px; font-weight: 610; padding: 6px 12px;
+  display: inline-flex; align-items: center; gap: 7px;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.rv-lens-btn .n { font-family: var(--font-mono); font-size: 11px; opacity: 0.75; }
+.rv-lens-btn:hover:not(:disabled) { color: var(--ink); border-color: var(--border-strong); }
+.rv-lens-btn:disabled { opacity: 0.3; cursor: default; }
+.rv-lens-btn.on.mistake { color: var(--grade-bad); border-color: color-mix(in srgb, var(--grade-bad) 35%, transparent); background: color-mix(in srgb, var(--grade-bad) 8%, transparent); }
+.rv-lens-btn.on.debatable { color: var(--grade-close); border-color: color-mix(in srgb, var(--grade-close) 35%, transparent); background: color-mix(in srgb, var(--grade-close) 8%, transparent); }
+.rv-lens-btn.on.good { color: var(--grade-good); border-color: color-mix(in srgb, var(--grade-good) 35%, transparent); background: color-mix(in srgb, var(--grade-good) 8%, transparent); }
+
+.rv-luckline { margin-bottom: 12px; font-size: 14px; }
+
+.rv-cards { display: inline-flex; gap: 3px; }
+.rv-clickable { cursor: pointer; }
+.rv-clickable:hover td { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+
+.rv-row {
+  display: flex; align-items: center; gap: 14px;
+  padding: 9px 10px; border-radius: 10px; cursor: pointer;
+  border-left: 3px solid transparent;
+  transition: background 0.12s;
+}
+.rv-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.rv-row.mistake { border-left-color: var(--grade-bad); }
+.rv-row.debatable { border-left-color: var(--grade-close); }
+.rv-row.good { border-left-color: var(--grade-good); }
+
+/* One line. "BTN · preflop" wrapping to two turned a tidy column into a ragged
+   one, and the row is scanned down this column. */
+.rv-street { width: 118px; flex-shrink: 0; white-space: nowrap; }
+.rv-why { font-size: 11.5px; line-height: 1.45; max-width: 92ch; }
+
+/* ——— what you did against what the chart wanted ——— */
+/* The one comparison the row exists to make, so it gets the row's only
+   contrast: your action in ink, the better line in brass. */
+.rv-facing { font-size: 11px; color: var(--ink-3); margin-bottom: 3px; }
+.rv-versus {
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+  font-size: 13.5px; margin-bottom: 3px;
+}
+.rv-did { color: var(--ink-2); white-space: nowrap; }
+.rv-did b { color: var(--ink); font-weight: 700; }
+.rv-arrow { color: var(--ink-3); font-size: 12px; }
+.rv-best { color: var(--gold-bright); font-weight: 600; }
+.rv-posbadge {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
+  background: var(--badge); border: none;
+  color: var(--ink-2); border-radius: 6px; padding: 2px 6px;
+  min-width: 26px; text-align: center;
+}
+.rv-board { min-width: 148px; }
+.rv-what { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.rv-eq { width: 44px; text-align: right; color: var(--gold-bright); flex-shrink: 0; }
+
+.rv-pill {
+  font-size: 11.5px; font-weight: 640; letter-spacing: 0;
+  padding: 2px 9px; border-radius: 12px; flex-shrink: 0; width: 58px; text-align: center;
+}
+.rv-pill.good { background: color-mix(in srgb, var(--grade-good) 15%, transparent); color: var(--grade-good); }
+.rv-pill.debatable { background: color-mix(in srgb, var(--grade-close) 15%, transparent); color: var(--grade-close); }
+.rv-pill.mistake { background: color-mix(in srgb, var(--grade-bad) 15%, transparent); color: var(--grade-bad); }
+
+/* per-hand study list */
+.rv-unittoggle { float: right; display: inline-flex; gap: 4px; }
+.rv-unittoggle .btn { padding: 2px 10px; font-size: 11px; }
+/* the heading carries the result, so it needs a row rather than a line */
+.panel h3:has(.rv-sessmeta) { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.rv-sessmeta { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.rv-sessmeta .pos { color: var(--pos); }
+.rv-sessmeta .neg { color: var(--neg); }
+
+.rv-hands {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 8px 14px;
+}
+.rv-hand {
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 9px; border-radius: 8px; cursor: pointer;
+  color: inherit; text-decoration: none;
+  border-left: 3px solid transparent;
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+  transition: background 0.12s;
+  overflow: hidden;
+}
+.rv-hand > * { flex-shrink: 0; white-space: nowrap; }
+.rv-hand:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.rv-hand.mistake { border-left-color: var(--grade-bad); background: color-mix(in srgb, var(--grade-bad) 8%, transparent); }
+.rv-hand.debatable { border-left-color: var(--grade-close); background: color-mix(in srgb, var(--grade-close) 6%, transparent); }
+.rv-hand.good { border-left-color: var(--grade-good); background: color-mix(in srgb, var(--grade-good) 6%, transparent); }
+.rv-hand.none { opacity: 0.5; }
+.rv-stack { margin-left: auto; color: var(--ink-2); }
+.rv-net { min-width: 58px; text-align: right; }
+
+.rv-legend { margin-top: 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rv-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.rv-dot.bad { background: var(--grade-bad); }
+.rv-dot.warn { background: var(--grade-close); }
+.rv-dot.good { background: var(--grade-good); }
+.rv-dot.none { background: var(--ink-3); }
+
+@container (max-width: 900px) {
+  .rv-board { display: none; }
+}
+
+@container (max-width: 640px) {
+  .rv-row { flex-wrap: wrap; gap: 6px 10px; }
+  .rv-what { order: 10; flex-basis: 100%; }
+  .rv-street { width: auto; }
+  .rv-eq { margin-left: auto; }
+  .rv-title { font-size: 18px; }
+  .rv-counts { gap: 10px; font-size: 12px; }
+}

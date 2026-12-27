@@ -1,0 +1,254 @@
+/* Snapfold — the preflop page (design "Ranges"). Prefixed rv- for the page,
+ * rm- for the matrix.
+ *
+ * Three columns: the table you are setting up, the 169 squares, and the hand
+ * you picked. The squares are the page; everything else is quieter. Colours are
+ * palette variables only, so the hue chosen in Settings carries through.
+ * The small suit cards in the hand panel use CardGlyph's `tint` style, whose
+ * rules live with the replayer (styles/replayer.css, loaded app-wide). */
+
+.rv { display: flex; flex-direction: column; gap: 22px; padding-bottom: 24px; }
+
+/* ——— heading + which ranges ——— */
+.rv-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; }
+.rv-head h1 {
+  font-family: var(--font-display); font-size: 40px; font-weight: 740;
+  letter-spacing: -0.04em; line-height: 1.1; color: var(--ink); margin: 0; text-transform: none;
+}
+.rv-head p { margin-top: 6px; font-size: 15px; color: var(--ink-2); }
+
+.rv-switch, .rv-seg {
+  display: inline-flex; gap: 2px; padding: 4px;
+  background: var(--surface-solid); border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+.rv-switch button, .rv-seg button {
+  background: none; border: 0; border-radius: 8px; cursor: pointer;
+  color: var(--ink-2); font-family: var(--font-body); font-weight: 600;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+  transition: background 0.15s, color 0.15s;
+}
+.rv-switch button { padding: 10px 20px; font-size: 15px; }
+.rv-seg button { padding: 7px 11px; font-size: 13px; }
+.rv-switch button:hover, .rv-seg button:hover:enabled { color: var(--ink); }
+.rv-switch button.on, .rv-seg button.on { background: var(--raise); color: var(--ink); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent), 0 1px 2px #0003; }
+.rv-seg button:disabled { opacity: 0.35; cursor: not-allowed; }
+.rv-seg.wrap { display: flex; flex-wrap: wrap; }
+.rv-seg.wrap button { flex: 1 0 auto; }
+.rv :focus-visible { outline: 2px solid var(--accent-edge); outline-offset: 2px; }
+
+/* ——— the three columns ——— */
+.rv-wrap {
+  display: grid;
+  grid-template-columns: minmax(250px, 300px) minmax(0, 1fr) minmax(250px, 320px);
+  gap: 28px;
+  align-items: start;
+}
+.rv-card {
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 22px 22px 24px;
+}
+.rv-card h2 {
+  font-family: var(--font-display); font-size: 21px; font-weight: 700;
+  letter-spacing: -0.02em; color: var(--ink); margin: 0 0 18px; text-transform: none;
+}
+
+/* ——— table setup ——— */
+.rv-setup { display: flex; flex-direction: column; gap: 16px; }
+.rv-setup h2 { margin-bottom: 4px; }
+.rv-felt {
+  position: relative;
+  width: calc(100% - 44px); margin: 18px auto 22px;
+  aspect-ratio: 1.75;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 40%, var(--felt-light), var(--felt) 66%, var(--felt-deep));
+  box-shadow: 0 0 0 2px var(--gold-dim), 0 0 0 7px var(--felt-rim), 0 10px 24px #0008;
+}
+.rv-felt::after {
+  content: ''; position: absolute; inset: 9% 7%; border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); pointer-events: none;
+}
+.rv-felt-mid {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; pointer-events: none;
+}
+.rv-felt-mid b { font-family: var(--font-display); font-size: 22px; font-weight: 740; color: var(--ink); letter-spacing: -0.02em; }
+.rv-felt-mid small { font-size: 11.5px; color: var(--ink-2); }
+.rv-felt button {
+  position: absolute; transform: translate(-50%, -50%);
+  min-width: 42px; padding: 5px 7px; border-radius: 8px;
+  background: var(--seat); color: var(--ink-2);
+  border: 0; box-shadow: 0 0 0 1px var(--seat-edge), 0 3px 8px #0006;
+  font-family: var(--font-body); font-size: 11.5px; font-weight: 700; cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.rv-felt button:hover:enabled { background: var(--raise); color: var(--ink); }
+.rv-felt button.you { background: var(--gold); color: var(--ink-on-accent); box-shadow: 0 0 0 1px var(--gold-bright), 0 3px 10px #0007; }
+.rv-felt button:disabled { cursor: default; color: var(--ink-3); background: var(--seat-muted); }
+.rv-felt.crowded button { min-width: 0; padding: 4px 5px; font-size: 10px; }
+
+.rv-control { display: flex; flex-direction: column; gap: 7px; }
+.rv-control-label { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+
+.rv-slider { display: flex; align-items: center; gap: 10px; margin-top: -6px; }
+.rv-slider-k { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.rv-slider input { flex: 1; min-width: 0; accent-color: var(--gold); }
+.rv-slider output { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink); min-width: 52px; text-align: right; }
+
+.rv-source { border-top: 1px solid var(--rule); padding-top: 16px; }
+.rv-source > b { display: block; font-size: 14px; font-weight: 650; color: var(--gold); margin-bottom: 4px; }
+.rv-source > b.warn { color: var(--grade-close); }
+.rv-source > b.bad { color: var(--grade-bad); }
+.rv-source p { font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+
+/* ——— the matrix ——— */
+.rv-matrixcol { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.rv-matrixbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; min-height: 44px; }
+.rv-chartname { font-family: var(--font-display); font-size: 17px; font-weight: 680; color: var(--ink); }
+.rv-matrix { container-type: inline-size; max-width: 780px; width: 100%; }
+.rv-matrix.waiting .rm-cell { cursor: default; }
+
+.rm { display: flex; flex-direction: column; gap: 10px; }
+.rm-grid { display: grid; grid-template-columns: repeat(13, 1fr); gap: clamp(2px, 0.7cqi, 6px); }
+.rm-cell {
+  position: relative; aspect-ratio: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1px; padding: 0; cursor: pointer;
+  background: var(--surface-2); border: 0; border-radius: clamp(3px, 0.8cqi, 7px);
+  color: var(--ink-2); font-family: var(--font-body); line-height: 1;
+  transition: transform 0.08s, box-shadow 0.12s;
+}
+/* The pairs down the diagonal, so the grid reads as a grid at a glance. */
+.rm-cell.pair { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent); }
+.rm-cell:hover { transform: scale(1.08); z-index: 2; box-shadow: 0 0 0 1px var(--ink); }
+.rm-cell.lit { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--bg); z-index: 1; }
+.rm-label { font-size: clamp(8px, 1.85cqi, 14px); font-weight: 650; letter-spacing: -0.01em; }
+/* Ink follows the fill, and only the fill — see paint() in RangeMatrix.tsx for
+   why these two must not be decided separately. */
+.rm-cell.filled { color: var(--ink); }
+.rm-cell.dark { color: var(--ink-on-accent); }
+.rm-n { font-family: var(--font-mono); font-size: clamp(6.5px, 1.25cqi, 10px); opacity: 0.8; font-variant-numeric: tabular-nums; }
+
+/* Fixed height: a readout that appears on hover would move all 169 squares. */
+.rm-read {
+  display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+  min-height: 22px; font-size: 12.5px; color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.rm-read.idle { color: var(--ink-3); }
+.rm-read b { color: var(--ink); font-family: var(--font-mono); }
+.rm-read .pos { color: var(--money-up); }
+.rm-read .neg { color: var(--money-down); }
+
+/* the hand-entered charts, drawn like the matrix */
+.rv-chartgrid .rgrid { max-width: none; gap: clamp(2px, 0.7cqi, 6px); }
+.rv-chartgrid .rgrid .cell {
+  aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: clamp(3px, 0.8cqi, 7px); padding: 0;
+  background: var(--surface-2); color: var(--ink-2);
+  font-family: var(--font-body); font-size: clamp(8px, 1.85cqi, 14px); font-weight: 650;
+  cursor: pointer;
+}
+.rv-chartgrid .rgrid .cell.in { background: var(--gold); color: var(--ink-on-accent); }
+.rv-chartgrid .rgrid .cell.alt { background: var(--grade-bad); color: var(--ink-on-accent); }
+.rv-chartgrid .rgrid .cell:hover { box-shadow: 0 0 0 1px var(--ink); }
+
+.rv-legend-bar { display: flex; align-items: center; gap: 12px; max-width: 780px; font-size: 13px; color: var(--ink-2); }
+.rv-legend-bar i { flex: 1; height: 4px; border-radius: 4px; }
+.rv-legend-bar i.freq { background: linear-gradient(90deg, var(--surface-2), var(--gold)); }
+.rv-legend-bar i.ev { background: linear-gradient(90deg, var(--money-down), var(--surface-2), var(--money-up)); }
+.rv-legend { display: flex; gap: 18px; font-size: 12.5px; color: var(--ink-2); }
+.rv-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.rv-legend i.in { background: var(--gold); }
+.rv-legend i.alt { background: var(--grade-bad); }
+
+.rv-summary { max-width: 70ch; color: var(--ink-2); font-size: 13px; line-height: 1.6; }
+.rv-summary b { color: var(--gold-bright); font-family: var(--font-mono); }
+
+/* ——— the picked hand ——— */
+.rv-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.rv-inspect-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.rv-handname { font-family: var(--font-display); font-size: 40px; font-weight: 760; letter-spacing: -0.04em; line-height: 1; color: var(--ink); }
+.rv-tag {
+  font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 8px; white-space: nowrap;
+  background: var(--active); color: var(--gold);
+}
+.rv-tag.neutral { background: var(--badge); color: var(--ink-2); }
+.rv-kind { margin: 8px 0 16px; font-size: 14px; color: var(--ink-2); }
+.rv-combos { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 18px; }
+.rv-combo { display: inline-flex; gap: 2px; }
+.rv-combo .pcard.xs { width: 22px; height: 30px; }
+.rv-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; color: var(--ink-2); }
+.rv-row b { font-size: 16px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.rv-row.ev { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.rv-row b.pos { color: var(--gold); }
+.rv-row b.neg { color: var(--neg); }
+.rv-bar { height: 5px; border-radius: 5px; background: var(--surface-2); margin-top: 10px; overflow: hidden; }
+.rv-bar i { display: block; height: 100%; border-radius: inherit; background: var(--gold); transition: width 0.3s ease; }
+.rv-note { margin-top: 12px; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+
+.rv-kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
+.rv-rstat { margin-top: 10px; font-family: var(--font-display); font-size: 40px; font-weight: 740; letter-spacing: -0.04em; color: var(--ink); }
+
+.rv-link {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; padding: 12px 16px; border-radius: 12px; cursor: pointer;
+  background: var(--active); color: var(--gold); border: 1px solid var(--sel-outline);
+  font-family: var(--font-body); font-size: 14.5px; font-weight: 620;
+  transition: background 0.15s;
+}
+.rv-link:hover { background: var(--raise); }
+.rv-link.quiet { background: var(--surface-solid); color: var(--ink); border-color: var(--border); }
+.rv-link.quiet:hover { background: var(--surface-2); }
+
+/* ——— solving ——— */
+.rv-solving { display: flex; align-items: flex-start; gap: 12px; }
+.rv-solving b { display: block; font-size: 14px; font-weight: 650; color: var(--ink); }
+.rv-solving p { margin-top: 3px; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
+.rv-spinner {
+  flex: 0 0 auto; width: 20px; height: 20px; margin-top: 2px; border-radius: 50%;
+  border: 2px solid var(--border-strong); border-top-color: var(--gold);
+  animation: rvSpin 0.8s linear infinite;
+}
+@keyframes rvSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .rv-spinner { animation-duration: 2.4s; } }
+.reduce-motion .rv-spinner { animation-duration: 2.4s; }
+
+/* ——— what it is, and what it is not ———
+   Under every grid, because a number with its limits attached is worth more
+   than a number. */
+.rv-caveats { padding-top: 18px; border-top: 1px solid var(--rule); max-width: 78ch; }
+.rv-caveats h4 {
+  font-family: var(--font-body); font-size: 10.5px; font-weight: 700;
+  letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-3);
+  margin-bottom: 6px;
+}
+.rv-caveats h4 + p, .rv-caveats h4 + ul { margin-bottom: 14px; }
+.rv-caveats p { font-size: 12.5px; line-height: 1.6; color: var(--ink-3); }
+.rv-caveats p + p { margin-top: 8px; }
+.rv-caveats ul { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.rv-caveats li { font-size: 12.5px; line-height: 1.55; color: var(--ink-3); padding-left: 14px; position: relative; }
+.rv-caveats li::before { content: '–'; position: absolute; left: 0; color: var(--gold-dim); }
+.rv-caveats b { color: var(--ink-2); }
+
+/* ——— narrower screens ———
+   The hand panel moves under the setup first; then everything stacks, setup
+   on top so the choices come before the answer. */
+@container (max-width: 1240px) {
+  .rv-wrap { grid-template-columns: minmax(240px, 280px) minmax(0, 1fr); }
+  .rv-side { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
+}
+@container (max-width: 760px) {
+  .rv-head h1 { font-size: 32px; }
+  .rv-wrap { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .rv-side { display: flex; align-items: stretch; }
+  .rv-felt { width: min(320px, calc(100% - 44px)); }
+  .rv-matrixbar .rv-seg { flex-wrap: wrap; }
+  .rm-grid, .rv-chartgrid .rgrid { gap: 2px; }
+  .rv-handname, .rv-rstat { font-size: 32px; }
+}
+
+/* seven stack presets: an even grid, not a ragged wrap */
+.rv-control .rv-seg.wrap.stacks { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); }

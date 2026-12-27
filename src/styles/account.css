@@ -1,0 +1,127 @@
+/* Snapfold — account, settings, upload. Builds on login.css. */
+
+.acct-form { max-width: 460px; }
+.acct-form a, .acct-page a { color: var(--gold); }
+.acct-choice { display: flex; gap: 8px; margin-bottom: 4px; }
+.acct-choice label {
+  display: flex; align-items: center; gap: 6px; cursor: pointer;
+  padding: 7px 14px; border: 1px solid var(--border); border-radius: 9px;
+  background: var(--panel); color: var(--ink-2); font-size: 13px;
+}
+.acct-choice label.on { border-color: var(--sel-outline); background: var(--active); color: var(--ink); }
+
+.acct-page { display: flex; flex-direction: column; gap: 16px; max-width: 720px; }
+.acct-page p { color: var(--ink-2); line-height: 1.6; max-width: 62ch; }
+.acct-state { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.acct-where { background: var(--surface-solid); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.acct-where dt { font-size: 10.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-3); }
+.acct-where dd { margin: 2px 0 10px; font-family: var(--font-mono, monospace); font-size: 12.5px; color: var(--ink); word-break: break-all; }
+.acct-where dd:last-child { margin-bottom: 0; }
+.acct-empty { max-width: 520px; margin: 48px auto; display: flex; flex-direction: column; gap: 14px; }
+.topbar-email { color: var(--ink-3); font-size: 12px; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The empty-account screen has no top bar, so it carries its own way out. */
+.setup-account {
+  position: absolute;
+  top: 16px;
+  right: 24px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* ——— Settings, per the full-app design. Prefixed st-. ——— */
+.st { max-width: 1280px; margin: 0 auto; padding: 8px 8px 24px; }
+.st-heading { margin-bottom: 24px; }
+.st-heading h2 { font: 730 34px var(--font-display); letter-spacing: -1.1px; color: var(--ink); }
+.st-heading p { color: var(--ink-2); font-size: 13.5px; margin-top: 4px; }
+.st-columns { display: grid; grid-template-columns: 2.2fr 1fr; gap: 20px; align-items: start; }
+.st-pile { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.st-card {
+  padding: 21px 23px; min-width: 0;
+  background: hsl(var(--base) 17% 13%);
+  border: 1px solid var(--rule); border-radius: 15px;
+  box-shadow: 0 3px 8px #0001;
+}
+.st-card h3 { font: 700 20px var(--font-display); letter-spacing: -0.55px; color: var(--ink); margin-bottom: 12px; }
+.st-card h4 { font: 650 16px var(--font-display); color: var(--ink); }
+.st-card p { color: var(--ink-2); font-size: 13px; line-height: 1.65; margin: 5px 0 9px; max-width: 62ch; }
+.st-card a { color: var(--accent); }
+.st-sub { margin-top: 18px; }
+
+.st-appearance { display: grid; grid-template-columns: 1fr 0.95fr; gap: 28px; align-items: center; margin: 14px 0 22px; }
+.st-themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 18px; }
+.st-theme {
+  display: flex; align-items: center; gap: 8px; padding: 10px 11px;
+  background: var(--surface-2); border: 1px solid transparent; border-radius: 8px;
+  color: var(--ink); font: 500 13px var(--font-body); cursor: pointer;
+}
+.st-theme i { width: 15px; height: 15px; border-radius: 50%; flex: none; }
+.st-theme:hover, .st-theme.on { background: var(--active); border-color: var(--accent); }
+.st-theme:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.st-hue-label { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink); margin-bottom: 11px; }
+.st-hue-label output { color: var(--accent); font-family: var(--font-mono); }
+.st-hue {
+  appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 11px; border-radius: 8px;
+  background: linear-gradient(90deg, #ff7171, #faeb74, #6ee693, #71e6e9, #7680ff, #ed80f2, #ff7171);
+  cursor: pointer;
+}
+.st-hue::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border-radius: 50%;
+  border: 3px solid white; background: hsl(var(--tone) 80% 65%); box-shadow: 0 2px 8px #0006;
+}
+.st-hue::-moz-range-thumb {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 3px solid white; background: hsl(var(--tone) 80% 65%); box-shadow: 0 2px 8px #0006;
+}
+.st-hue:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.st-preview { background: var(--bg); padding: 14px 5px 24px; border-radius: 12px; overflow: hidden; }
+
+.st-motion { display: flex; align-items: center; justify-content: space-between; gap: 18px; border-top: 1px solid var(--rule); padding-top: 22px; }
+.st-switch {
+  position: relative; flex: none; width: 45px; height: 25px; border-radius: 20px;
+  background: var(--raise); border: none; cursor: pointer;
+}
+.st-switch i { position: absolute; left: 3px; top: 3px; width: 19px; height: 19px; border-radius: 50%; background: var(--ink-2); transition: left 0.15s; }
+.st-switch[aria-checked='true'] { background: var(--accent); }
+.st-switch[aria-checked='true'] i { left: 23px; background: var(--ink-on-accent); }
+.st-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.st-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 6px; }
+.st-note { font-size: 12.5px !important; color: var(--ink-3) !important; }
+
+/* the shortcuts list — Settings and the rail's keyboard panel */
+.keys { margin: 0; }
+.keys-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 45px; border-bottom: 1px solid var(--rule); font-size: 14px; color: var(--ink); }
+.keys-row:last-child { border-bottom: none; }
+.keys-row dd { display: flex; gap: 6px; margin: 0; }
+.keys kbd {
+  min-width: 28px; padding: 3px 8px; text-align: center;
+  font: 500 12px var(--font-mono); color: var(--ink);
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px;
+}
+
+@container (max-width: 980px) {
+  .st-columns { grid-template-columns: 1fr; }
+}
+@container (max-width: 640px) {
+  .st-appearance { grid-template-columns: 1fr; }
+  .st-heading h2 { font-size: 26px; }
+  .st-card { padding: 16px; }
+}
+
+/* "Connect a key" in the coach scrolls here; clear the sticky title line. */
+.st-card h3 { scroll-margin-top: 96px; }
+
+/* Settings → Home page: two options, side by side. */
+.st-motion + .st-motion { margin-top: 18px; }
+.st-seg { display: inline-flex; flex: none; gap: 2px; padding: 3px; background: var(--rail); border: 1px solid var(--rule); border-radius: 10px; }
+.st-seg button {
+  height: 30px; padding: 0 14px; border: none; border-radius: 7px; background: none; cursor: pointer;
+  color: var(--ink-2); font: 570 13px var(--font-body);
+}
+.st-seg button:hover { color: var(--ink); }
+.st-seg button.on { color: var(--ink); background: var(--raise); box-shadow: 0 2px 6px #0002, inset 0 1px 0 #ffffff0f; }
+.st-seg button:focus-visible { outline: 2px solid var(--accent-edge); outline-offset: -2px; }
+/* Coach connection → Dictation language: a row under the key, in the coach's card. */
+.st-dictation { margin-top: 18px; flex-wrap: wrap; }

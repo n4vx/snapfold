@@ -1,0 +1,181 @@
+/* The website (views/Front.tsx). The app's colours and fonts, at a website's
+   scale. Everything is prefixed fr- so nothing here reaches the app. */
+
+.fr {
+  --pad: clamp(20px, 4.4vw, 72px);
+  --gap: clamp(88px, 12vw, 184px);
+  min-height: 100vh;
+  overflow-x: clip;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: clamp(17px, 1.3vw, 20px);
+  line-height: 1.5;
+}
+.fr :is(h1, h2) {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 0.96;
+  text-wrap: balance;
+  color: var(--ink);
+  text-transform: none;
+}
+.fr h2 { font-size: clamp(40px, 6vw, 92px); }
+.fr p { color: var(--ink-2); max-width: 34em; text-wrap: pretty; }
+.fr img { display: block; width: 100%; height: auto; }
+
+.fr-mark { font-family: var(--font-display); font-weight: 750; font-size: 24px; letter-spacing: -0.04em; color: var(--ink); }
+.fr-link {
+  background: none; border: 0; padding: 10px 4px; cursor: pointer;
+  color: var(--ink); font: 600 16px var(--font-body);
+}
+.fr-link:hover { color: var(--gold); }
+.fr-btn {
+  display: inline-block; border: 0; border-radius: 12px; cursor: pointer;
+  padding: 16px 26px; text-decoration: none; white-space: nowrap;
+  background: var(--gold); color: var(--ink-on-accent);
+  font: 700 18px/1.2 var(--font-body); letter-spacing: -0.01em;
+  transition: background 0.15s;
+}
+.fr-btn:hover { background: var(--gold-bright); }
+.fr-btn:disabled { opacity: 0.6; cursor: default; }
+.fr-btn.small { padding: 11px 17px; font-size: 16px; border-radius: 10px; }
+.fr :is(a, button):focus-visible { outline: 3px solid var(--gold-bright); outline-offset: 3px; }
+
+.fr-top { display: flex; align-items: center; gap: 22px; padding: 22px var(--pad); }
+.fr-top .fr-mark { margin-right: auto; }
+
+/* ——— the question, and the hand that asks it ——— */
+.fr-hero {
+  display: grid;
+  grid-template-columns: minmax(270px, 0.62fr) 1.38fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0 clamp(24px, 4vw, 72px);
+  padding: clamp(4px, 1.4svh, 24px) var(--pad) 0;
+  /* Everything here, both buttons included, fits the first screen under the
+     85px top bar: the table takes whatever height is left. */
+  height: calc(100svh - 85px); min-height: 520px; max-height: 1000px;
+}
+.fr h1 { grid-column: 1 / -1; font-size: clamp(58px, min(9.1vw, 17svh), 164px); line-height: 0.88; letter-spacing: -0.06em; }
+.fr h1 br { display: none; }
+.fr-pitch { align-self: center; padding-bottom: 5svh; }
+.fr-pitch p { font-size: clamp(20px, 1.95vw, 32px); line-height: 1.32; }
+.fr-pitch .fr-free { margin: 14px 0 28px; color: var(--ink); font-weight: 700; }
+
+.fr-hand { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 14px 0 clamp(12px, 3svh, 36px); }
+.fr-felt { flex: 1; min-height: 0; container: rp-table / size; } /* named as the replayer's stage, so table.css applies its phone sizes */
+.fr-ask { min-height: 72px; display: flex; align-items: center; justify-content: center; gap: 16px 24px; flex-wrap: wrap; }
+.fr-ask-q { font-size: clamp(18px, 1.5vw, 22px); font-weight: 700; color: var(--ink) !important; }
+.fr-ask-q span { font-weight: 450; color: var(--ink-2); }
+.fr-ask-btns { display: flex; gap: 10px; }
+.fr-ask-btns > * {
+  border: 1.5px solid var(--gold); border-radius: 10px; padding: 11px 19px; cursor: pointer;
+  background: transparent; color: var(--gold); text-decoration: none;
+  font: 700 17px/1.2 var(--font-body);
+}
+.fr-ask-btns > *:hover { background: var(--gold); color: var(--ink-on-accent); }
+.fr-ask-btns > .quiet { border-color: transparent; }
+
+.fr-why { padding: var(--gap) var(--pad) 0; scroll-margin-top: -40px; }
+.fr-why h2 { max-width: 11.5em; }
+.fr-why p { margin-top: 26px; }
+
+/* The app itself, large, running off the right edge. */
+.fr-shot { margin: clamp(44px, 5vw, 80px) 0 0 var(--pad); }
+.fr-shot img { width: max(100%, 1080px); max-width: none; border-radius: 14px 0 0 14px; border: 1px solid var(--border); border-right: 0; }
+
+.fr-shot .narrow { display: none; }
+
+.fr-coach {
+  display: grid; grid-template-columns: minmax(0, 0.8fr) 1fr; align-items: center;
+  gap: clamp(32px, 7vw, 128px); padding: var(--gap) var(--pad) 0;
+}
+.fr-coach figure { max-width: 520px; }
+.fr-coach img { border-radius: 14px; border: 1px solid var(--border); }
+.fr-coach p { margin-top: 24px; }
+.fr-coach p + p { margin-top: 14px; }
+
+.fr-solver { grid-template-columns: 1fr minmax(0, 0.8fr); }
+.fr-solver figure { justify-self: end; }
+.fr-solver a { color: var(--gold); text-underline-offset: 3px; }
+
+.fr-habit { padding: var(--gap) var(--pad); }
+.fr-habit > div { display: grid; grid-template-columns: 1.25fr 1fr; gap: 24px clamp(24px, 6vw, 110px); align-items: end; }
+.fr-habit figure { margin-top: clamp(32px, 4vw, 60px); overflow-x: auto; }
+
+/* ——— the loud part ——— */
+.fr-bs { background: var(--gold); padding: clamp(64px, 8vw, 130px) var(--pad); }
+.fr-bs h2 { color: var(--ink-on-accent); font-size: clamp(50px, 9.4vw, 160px); line-height: 0.9; letter-spacing: -0.055em; text-wrap: wrap; }
+.fr-bs-text { display: grid; grid-template-columns: 1fr 1fr; gap: 20px clamp(24px, 6vw, 110px); margin-top: clamp(36px, 5vw, 80px); }
+.fr-bs p { color: var(--ink-on-accent); font-size: clamp(18px, 1.6vw, 24px); line-height: 1.4; }
+
+.fr-access {
+  display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px clamp(32px, 7vw, 128px); align-items: end;
+  padding: var(--gap) var(--pad);
+}
+.fr-access h2 + p { margin-top: 24px; }
+.fr-form { display: grid; gap: 18px; }
+.fr-form label { display: grid; gap: 7px; font-weight: 650; font-size: 16px; }
+.fr-form i { font-style: normal; font-weight: 450; color: var(--ink-3); margin-left: 6px; }
+.fr .fr-form input {
+  width: 100%; padding: 15px 16px; border-radius: 11px; font: 18px var(--font-body);
+  background: var(--surface-solid); color: var(--ink); border: 1px solid var(--border-strong);
+}
+.fr-form .fr-btn { justify-self: start; margin-top: 4px; }
+.fr p.fr-error { color: var(--neg); font-size: 16px; }
+.fr p.fr-sent { font: 700 clamp(26px, 2.6vw, 38px)/1.2 var(--font-display); letter-spacing: -0.03em; color: var(--ink); overflow-wrap: anywhere; }
+.fr-sent span { color: var(--ink-2); }
+
+.fr-foot {
+  display: flex; align-items: center; gap: 12px 28px; flex-wrap: wrap;
+  padding: 26px var(--pad) 34px; border-top: 1px solid var(--border); font-size: 15px; color: var(--ink-3);
+}
+.fr-foot .fr-link { margin-left: auto; }
+.fr-foot .fr-source { color: inherit; }
+.fr-foot .fr-source:hover { color: var(--gold); }
+
+.fr-login {
+  margin: auto; width: min(460px, calc(100vw - 32px)); padding: 0;
+  background: var(--surface-solid); color: var(--ink);
+  border: 1px solid var(--border-strong); border-radius: 16px;
+}
+.fr-login::backdrop { background: hsl(var(--base) 30% 4% / 0.78); }
+.fr-login > div { padding: 26px; }
+.fr-login-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.fr-login h2 { font-size: 30px; }
+.fr-login .login { max-width: none; }
+
+@media (max-width: 860px) {
+  .fr h1 { font-size: clamp(56px, 18.2vw, 130px); }
+  .fr h1 br { display: inline; }
+  .fr-hero, .fr-coach, .fr-solver, .fr-access, .fr-bs-text, .fr-habit > div { grid-template-columns: minmax(0, 1fr); }
+  .fr-hero { height: auto; min-height: 0; max-height: none; }
+  .fr-pitch { padding: 24px 0 0; }
+  .fr-hand { margin-inline: calc(var(--pad) * -0.5); padding-top: 36px; }
+  .fr-felt { flex: none; height: 62vw; }
+  .fr-ask { min-height: 128px; padding-inline: 12px; text-align: center; align-content: center; }
+  .fr-coach figure { order: 2; justify-self: start; }
+  .fr-shot img { width: 860px; transform: translateX(-268px); }
+}
+@media (max-width: 620px) {
+  .fr-felt { height: 82vw; margin-block: 18px 26px; }
+  .fr h1 { font-size: 16.8vw; }
+  .fr-top { padding-block: 14px; }
+  .fr-top .fr-btn { display: none; } /* the big one is right below */
+  .fr-pitch { padding-top: 18px; }
+  .fr-pitch .fr-free { margin: 8px 0 18px; }
+  .fr-hand { padding-top: 14px; }
+  .fr-felt { margin-block: 14px 22px; }
+  .fr-why { scroll-margin-top: -56px; }
+  /* Two pieces of the phone app, the second laid over the first. */
+  .fr-shot { margin: 44px 0 0; padding-bottom: 20px; }
+  .fr-shot .wide { display: none; }
+  .fr-shot .narrow { display: block; width: 86vw; border: 1px solid var(--border-strong); border-radius: 0 18px 18px 0; border-left: 0; transform: none; }
+  .fr-shot .narrow + .narrow {
+    position: relative; width: 84vw; margin: -29vw 0 0 12vw;
+    border: 0; border-radius: 13px;
+    box-shadow: 0 10px 44px #000c;
+  }
+  .fr-coach img, .fr-habit img { border: 1px solid var(--border); border-radius: 18px; }
+}

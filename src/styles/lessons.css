@@ -1,0 +1,259 @@
+/* Snapfold — lessons. Prefixed ls- to stay out of theme.css's way. */
+
+.ls-layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@container (max-width: 900px) {
+  .ls-layout { grid-template-columns: minmax(0, 1fr); }
+}
+/* A wide lesson table scrolls inside its own box instead of widening the page. */
+.ls-layout > * { min-width: 0; }
+
+/* ——— index ——— */
+.ls-index { padding: 14px 12px; display: flex; flex-direction: column; gap: 4px; }
+.ls-item {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 9px 10px; border-radius: 9px;
+  border: 1px solid transparent; border-left: 3px solid transparent;
+  color: inherit; text-decoration: none; cursor: pointer;
+  transition: background 0.14s, border-color 0.14s;
+}
+.ls-item:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.ls-item.on { background: var(--active); border-left-color: var(--gold); }
+.ls-item-title {
+  font-family: var(--font-display); font-size: 15px; font-weight: 690;
+  letter-spacing: -0.02em; color: var(--ink);
+}
+.ls-item.on .ls-item-title { color: var(--gold); }
+.ls-item-blurb { font-size: 11.5px; line-height: 1.4; color: var(--ink-3); }
+
+/* ——— the lesson itself ——— */
+/* Beside the index, not below a previous section, so the section rule it gets
+   from .panel separates nothing and reads as a stray line above the title. */
+.ls-body { padding: 4px 2px 28px; max-width: 760px; border-top: none; }
+.ls-head {
+  display: flex; align-items: baseline; gap: 12px;
+  padding-bottom: 12px; margin-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+.ls-head h2 {
+  font-family: var(--font-display); font-size: 28px; font-weight: 740;
+  letter-spacing: -0.035em; color: var(--ink);
+}
+.ls-head .small { margin-left: auto; }
+
+/* Reading measure and rhythm: this is the one place in the app that is prose. */
+.ls-body p { font-size: 14.5px; line-height: 1.65; color: var(--ink-2); margin-bottom: 14px; }
+.ls-body p strong { color: var(--ink); font-weight: 600; }
+.ls-body h4 {
+  font-family: var(--font-display); font-size: 18px; font-weight: 700;
+  letter-spacing: -0.025em; line-height: 1.25;
+  color: var(--ink); margin: 30px 0 10px;
+}
+.ls-body h4:first-of-type { margin-top: 0; }
+
+.ls-lead {
+  font-size: 16px !important; line-height: 1.6 !important;
+  color: var(--ink) !important; margin-bottom: 22px !important;
+}
+
+/* the rule itself, set apart because it is the thing to remember.
+   One row per street, in the order they arrive — a summary that jumps from the
+   flop back to preflop is a summary you have to decode. */
+.ls-rule {
+  padding: 6px 16px; margin: 4px 0 18px;
+  background: var(--active);
+  border: 1px solid var(--sel-outline); border-radius: 12px;
+  font-size: 13.5px; color: var(--ink);
+}
+.ls-rule-row {
+  display: grid; grid-template-columns: 110px minmax(0, 1fr) 120px;
+  gap: 12px; align-items: baseline;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ls-rule-row:last-child { border-bottom: none; }
+.ls-rule-street { font-weight: 600; color: var(--ink); }
+.ls-rule-coming { color: var(--ink-3); font-size: 12.5px; }
+.ls-rule-mult {
+  text-align: right;
+  font-family: var(--font-mono); font-size: 15px; font-weight: 600;
+  color: var(--gold-bright);
+}
+.ls-rule-mult em {
+  font-family: var(--font-body); font-style: normal;
+  font-size: 12px; color: var(--ink-3);
+}
+/* the river has a sentence where the others have a number — give it the room
+   rather than wrapping it inside a column sized for "× 4" */
+.ls-rule-row.none .ls-rule-mult { grid-column: 2 / -1; white-space: nowrap; }
+.ls-rule-row.none .ls-rule-coming { display: none; }
+@container (max-width: 620px) {
+  .ls-rule-row { grid-template-columns: 1fr auto; }
+  .ls-rule-coming { grid-column: 1 / -1; }
+}
+
+.ls-takeaway {
+  border-left: 3px solid var(--gold);
+  padding: 2px 0 2px 14px;
+  color: var(--ink) !important;
+}
+
+.ls-table { margin-bottom: 14px; }
+/* the row the lesson is about, so the eye lands on it without being told */
+.ls-table tr.ls-row-bad td { background: color-mix(in srgb, var(--grade-bad) 7%, transparent); }
+.ls-table tr.ls-row-bad td:first-child { box-shadow: inset 3px 0 0 var(--grade-bad); }
+.ls-table .hi { color: var(--gold-bright); }
+.ls-note {
+  display: block; font-size: 11px; color: var(--ink-3);
+  margin-top: 2px; font-weight: 400; letter-spacing: 0;
+}
+td.num .ls-note { text-align: right; }
+
+.ls-empty { padding: 24px; }
+
+/* A lesson the coach wrote, marked as his rather than the app's — the coded
+   ones recompute every figure they quote and these do not, and that difference
+   is worth being able to see from the list. */
+.ls-item-title { display: flex; align-items: center; gap: 6px; }
+.ls-badge {
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  background: var(--badge);
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 0 5px;
+  font-weight: 600;
+}
+.ls-item.on .ls-badge { color: var(--gold); background: transparent; border-color: var(--sel-outline); }
+.ls-note { margin: 10px 4px 0; }
+.ls-written p { line-height: 1.65; }
+.ls-written h1, .ls-written h2, .ls-written h3, .ls-written h4 { margin: 18px 0 6px; }
+
+/* The worked examples under a written lesson — his own hands, as coach chips. */
+.ls-hands {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--rule);
+}
+
+/* ═══ The Lessons page (design suite "learning"): notebook | lesson | worked example.
+   Scoped to .ls-page because Quiz shares the ls-layout / ls-index / ls-item
+   classes above and keeps its own two-column shape. ═══ */
+.ls-page {
+  grid-template-columns: 280px minmax(0, 1fr) 340px;
+  gap: 40px;
+}
+.ls-page .ls-index {
+  padding: 22px 18px 24px 0;
+  border-right: 1px solid var(--border);
+  align-self: start;
+  gap: 6px;
+  /* stays beside the lesson while it scrolls; a long notebook scrolls itself */
+  position: sticky; top: 0;
+  max-height: 100dvh; overflow-y: auto; scrollbar-width: thin;
+}
+.ls-kicker {
+  margin: 0 10px 14px !important;
+  font-family: var(--font-body) !important;
+  font-size: 12px !important; font-weight: 700 !important;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--ink-3) !important;
+}
+.ls-page .ls-item {
+  flex-direction: row; gap: 12px; align-items: flex-start;
+  padding: 13px 11px; border: 0; border-radius: 10px;
+}
+.ls-page .ls-item.on { background: var(--active); }
+.ls-item-no { font-family: var(--font-mono); font-size: 12px; line-height: 21px; color: var(--ink-3); flex: none; }
+.ls-page .ls-item.on .ls-item-no { color: var(--gold); }
+.ls-item-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ls-page .ls-item-title { font-family: var(--font-body); font-size: 14px; font-weight: 610; letter-spacing: 0; }
+.ls-page .ls-item-blurb { font-size: 12.5px; line-height: 1.55; color: var(--ink-3); }
+.ls-page .ls-item.on .ls-item-blurb { color: var(--ink-2); }
+
+.ls-page .ls-body { padding: 26px 0 40px; max-width: 760px; }
+.ls-page .ls-head { display: block; border-bottom: 0; padding-bottom: 0; margin-bottom: 14px; }
+.ls-crumb { display: flex; align-items: center; gap: 8px; color: var(--gold); font-weight: 600; font-size: 13px; }
+.ls-crumb .sep { color: var(--gold-dim); }
+.ls-page .ls-head h1 {
+  font-family: var(--font-display); font-size: clamp(30px, 3.4vw, 44px); font-weight: 760;
+  letter-spacing: -0.04em; line-height: 1.08; color: var(--ink);
+  margin: 12px 0 6px;
+}
+.ls-date { font-size: 12px; color: var(--ink-3); }
+.ls-page .ls-lead { font-size: 17px !important; line-height: 1.65 !important; color: var(--ink-2) !important; margin: 16px 0 24px !important; }
+.ls-page .ls-body p { font-size: 15.5px; line-height: 1.75; }
+.ls-page .ls-body h4 { font-size: 22px; margin: 32px 0 10px; }
+
+/* the bet-size switch (bluffing, section 2) */
+.ls-math {
+  margin: 18px 0 20px; padding: 14px;
+  background: var(--surface-solid); border: 1px solid var(--border); border-radius: 13px;
+}
+.ls-math-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 10px; background: var(--bg); box-shadow: 0 0 0 1px var(--rule); }
+.ls-math-tabs button {
+  background: none; border: 0; border-radius: 7px; padding: 8px 6px; cursor: pointer;
+  font-family: var(--font-body); font-size: 13.5px; font-weight: 600; color: var(--ink-2);
+}
+.ls-math-tabs button:hover { color: var(--ink); }
+.ls-math-tabs button[aria-selected='true'] { background: var(--raise); color: var(--ink); }
+.ls-math-cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 16px; }
+.ls-math-cells > div { text-align: center; padding: 2px 8px; border-right: 1px solid var(--border); }
+.ls-math-cells > div:last-child { border-right: 0; }
+.ls-math-cells small { display: block; font-size: 12.5px; color: var(--ink-2); }
+.ls-math-cells b { display: block; margin-top: 4px; font-family: var(--font-display); font-size: 24px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.ls-math-cells .hi b { color: var(--gold); }
+.ls-page .ls-body .ls-math-note { margin: 10px 2px 0; font-size: 12px; line-height: 1.5; color: var(--ink-3); }
+
+.ls-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 34px; padding-top: 22px; border-top: 1px solid var(--rule); }
+.ls-test {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 11px 20px; border-radius: 10px;
+  background: var(--gold); color: var(--ink-on-accent);
+  font-weight: 650; font-size: 15px; text-decoration: none;
+}
+.ls-test:hover { background: var(--gold-bright); }
+.ls-next { color: var(--gold); font-weight: 600; text-decoration: none; }
+.ls-next:hover { color: var(--gold-bright); }
+
+/* worked example */
+.ls-example { padding-top: 26px; position: sticky; top: 0; }
+.ls-example-card { padding: 20px 20px 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-solid); }
+.ls-example-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ls-example-head h3 { margin: 0; font-family: var(--font-display); font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+.ls-chip { font-family: var(--font-mono); font-size: 12px; padding: 3px 8px; border-radius: 7px; background: var(--active); color: var(--gold); }
+.ls-example .mini-table { padding: 22px 0 46px; }
+.ls-example-meta { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.ls-example-event { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ls-example-why { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-3); }
+.ls-example-step { margin: 4px 0 0; font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); }
+.ls-open {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin-top: 16px; padding: 11px; border-radius: 10px;
+  border: 1px solid var(--border-strong); background: var(--panel);
+  color: var(--ink); font-weight: 600; text-decoration: none;
+}
+.ls-open:hover { background: var(--raise); }
+.ls-link {
+  margin-top: 16px; padding: 0; background: none; border: 0; cursor: pointer;
+  font-family: var(--font-body); font-size: 15px; font-weight: 600; color: var(--gold);
+}
+.ls-link:hover { color: var(--gold-bright); }
+
+/* narrower: the example drops under the lesson, then everything stacks */
+@container (max-width: 1240px) {
+  .ls-page { grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+  .ls-page .ls-example { grid-column: 2; position: static; padding-top: 0; max-width: 420px; }
+}
+@container (max-width: 900px) {
+  .ls-page { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .ls-page .ls-index { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--border); padding: 12px 0; }
+  .ls-page .ls-example { grid-column: auto; max-width: none; }
+  .ls-math-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+  .ls-math-cells > div:nth-child(2) { border-right: 0; }
+}

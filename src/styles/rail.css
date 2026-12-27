@@ -1,0 +1,388 @@
+/* Snapfold — the left rail and the page title line. Prefixed nr- (rail) and pg-
+   (page frame). See components/NavRail.tsx for why it is shaped like this.
+
+   The frame: rail + page, side by side. The rail's slot is 66px in the flow and
+   sticky, and the rail itself is absolute inside it, so widening it to 208px
+   lays it OVER the page rather than pushing the page across. The coach is a
+   column on the right that squeezes the body (coachdock.css), so all three fit. */
+
+.app-frame { display: flex; align-items: flex-start; min-height: 100vh; }
+.app-main { flex: 1 1 auto; min-width: 0; }
+.app-main > .shell { margin-top: 0; }
+
+/* A page that fits the window: the title line, then a page exactly as tall as
+   what is left. The page itself never scrolls; its columns may (quiz.css).
+   Wide layouts only — on a phone the page scrolls as normal. */
+@container (min-width: 901px) {
+  .app-main.app-fit { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  .app-fit > .pg-head { flex: none; margin-bottom: 0; }
+  .app-fit > .shell { flex: 1 1 0; min-height: 0; width: 100%; padding-bottom: 0; }
+  .app-fit > .shell > .view-enter { height: 100%; }
+}
+
+/* The replayer draws its own header and wants every pixel of width. The bottom
+   padding stays with replayer.css, which knows its own footer. */
+.shell.shell-bleed { max-width: none; padding-left: 0; padding-right: 0; }
+
+.nr-slot {
+  flex: 0 0 66px;
+  position: sticky; top: 0;
+  height: 100vh;
+  z-index: 55;
+}
+
+/* ——— the wordmark: one, fixed, top-left ———
+   Over the rail column and running into the title row, in the 66px top row.
+   A sibling of the rail, above it, so the rail sliding open goes under it and
+   nothing in the top row moves. --wm-end is where it ends: the title row and
+   the replayer's header start after it. */
+:root { --wm-end: 152px; }
+.nr-brand {
+  position: absolute; z-index: 2; top: 0; left: 0;
+  /* Sits on the rail's own colour, as wide as the wordmark: the top-left
+     corner reads as part of the sidebar, folded or open. */
+  width: var(--wm-end); background: var(--rail);
+  height: 66px; display: flex; align-items: center; padding: 0 12px 0 18px;
+  font: 800 24px var(--font-display); letter-spacing: -1.1px; line-height: 1;
+  color: var(--ink); text-decoration: none; white-space: nowrap;
+  transition: color 0.15s;
+}
+.nr-brand:hover { color: var(--gold-bright); }
+.nr-brand-ver {
+  position: absolute; left: 19px; top: 48px;
+  font: 500 10.5px var(--font-mono); letter-spacing: 0.02em; color: var(--ink-3);
+  opacity: 0; transition: opacity 0.15s; pointer-events: none;
+}
+.nr:is(:hover, :focus-within, .open):not(.escaped) ~ .nr-brand .nr-brand-ver,
+.nr-brand:hover .nr-brand-ver, .nr-brand:focus-visible .nr-brand-ver { opacity: 1; }
+.nr-brand:focus-visible { outline: 2px solid var(--accent-edge); outline-offset: -6px; border-radius: 12px; }
+
+.nr {
+  position: absolute; inset: 0 auto 0 0;
+  width: 66px;
+  display: flex; flex-direction: column;
+  /* Solid all the way up: open, its top row is the rail's colour too (it was
+     a see-through band showing the page). The fixed wordmark sits above it on
+     the same colour, so the corner is one piece, folded or open. */
+  background: var(--rail);
+  color: var(--ink-2);
+  transition: width 0.18s ease, box-shadow 0.18s ease;
+}
+.nr::after {
+  content: ''; position: absolute; top: 66px; bottom: 0; right: 0; width: 1px;
+  background: #ffffff0f; pointer-events: none;
+}
+.nr:is(:hover, :focus-within, .open):not(.escaped) {
+  width: 208px;
+  box-shadow: 10px 66px 32px -10px #0006;
+}
+.nr:is(:hover, :focus-within, .open):not(.escaped)::after { background: var(--rule); }
+
+.nr-top { flex: none; display: flex; align-items: center; height: 66px; padding: 0 11px; }
+/* Static on purpose: the history picker's popover is positioned against .nr,
+   which sits outside this scroller, so scrolling here never clips it. */
+.nr-body {
+  flex: 1 1 auto; min-height: 0;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 0 11px 12px;
+  overflow-x: hidden; overflow-y: auto;
+  scrollbar-width: none;
+}
+.nr-body::-webkit-scrollbar { display: none; }
+
+/* ——— an item: a 44px round icon, then its label ——— */
+.nr-item {
+  flex: none;
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; height: 44px; padding: 0;
+  background: none; border: none; border-radius: 22px;
+  color: var(--ink-2); text-decoration: none; text-align: left;
+  font: 500 14px var(--font-body);
+  white-space: nowrap; cursor: pointer;
+}
+.nr-ico {
+  flex: none;
+  width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center;
+  transition: background 0.14s, color 0.14s, box-shadow 0.14s;
+}
+.nr-item:not(.active):not(:disabled):is(:hover, :focus-visible) .nr-ico { background: #ffffff15; color: var(--ink); }
+.nr-item:not(.active):not(:disabled):hover { color: var(--ink); }
+.nr-item:focus-visible { outline: none; }
+.nr-item:focus-visible .nr-ico { box-shadow: 0 0 0 2px var(--accent-edge); }
+
+/* where he is: a filled accent disc, as in the design */
+.nr-item.active { color: var(--accent); font-weight: 660; }
+.nr-item.active .nr-ico { background: var(--accent); color: var(--ink-on-accent); }
+
+.nr-label {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  opacity: 0; visibility: hidden;
+  transition: opacity 0.1s, visibility 0.1s;
+}
+.nr:is(:hover, :focus-within, .open):not(.escaped) :is(.nr-label, .nr-count) { opacity: 1; visibility: visible; }
+
+/* The wordmark, top of the open rail: a link home. Hidden while the rail is
+   folded — no logo mark stands in for it — so the tabs sit near the top. */
+.nr-wordmark {
+  padding: 4px 8px; margin-left: -2px; border-radius: 9px;
+  font: 760 22px var(--font-display); letter-spacing: -0.9px; color: var(--ink);
+  text-decoration: none; white-space: nowrap;
+  opacity: 0; visibility: hidden; transition: opacity 0.1s, visibility 0.1s, color 0.15s;
+}
+/* Desktop: never shown — the fixed .nr-brand is the wordmark. The phone bar shows it. */
+.nr-wordmark:hover { color: var(--gold-bright); }
+.nr-wordmark:focus-visible { outline: 2px solid var(--accent-edge); outline-offset: 1px; }
+
+.nr-sep { flex: none; height: 1px; background: var(--rule); margin: 8px 6px; }
+.nr-space { flex: 1 1 auto; min-height: 10px; }
+
+.nr-item:disabled { cursor: default; }
+.nr-avatar {
+  width: 35px; height: 35px; margin: 0 4.5px;
+  background: var(--active); border: 1px solid var(--sel-outline);
+  color: var(--accent); font: 650 14px var(--font-body);
+}
+.nr-account.on .nr-avatar { border-color: var(--accent); }
+.nr-email { font-size: 12.5px; }
+.nr-warn { color: var(--warn); }
+.nr-warn .nr-avatar { color: var(--warn); border-color: var(--warn); background: none; }
+
+/* readable collapsed: he checks it to know he is on the latest deploy */
+.nr-version {
+  flex: none; width: 44px; margin-top: 4px;
+  text-align: center; font: 500 10px var(--font-mono);
+  letter-spacing: 0.02em; color: var(--ink-3);
+}
+
+/* ——— the account card ——— */
+.nr-acct-pop {
+  position: absolute; z-index: 80;
+  left: calc(100% + 8px); bottom: 14px;
+  width: 270px; padding: 14px;
+  display: flex; flex-direction: column; gap: 8px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong); border-radius: 12px;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.6);
+  font-size: 13px;
+}
+.nr-acct-email { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.nr-acct-hero { color: var(--ink-3); font-size: 12.5px; }
+.nr-acct-out {
+  display: inline-flex; align-items: center; gap: 8px; align-self: flex-start;
+  padding: 7px 12px; margin-top: 2px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+  color: var(--ink-2); font: 600 12.5px var(--font-body); cursor: pointer;
+}
+.nr-acct-out:hover { color: var(--ink); border-color: var(--accent-edge); }
+.nr-acct-build { font: 500 10.5px var(--font-mono); color: var(--ink-3); }
+
+/* phone-only parts */
+.nr-here, .nr-menu { display: none; }
+
+/* ——— the page's title line ———
+   Full width above the page, and it stays put while the page scrolls under it:
+   "Snapfold | Report › [game] ▾   [All history|Night|Tournament]   Open in coach". */
+.pg-head {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; align-items: center; gap: 17px;
+  height: 66px; padding: 0 28px 0 21px; margin-bottom: 22px;
+  /* The sidebar's colour, edge to edge: the page sits in a centred column, so
+     the band is extended to the window's edges with a shadow and clipped there. */
+  background: var(--rail);
+  box-shadow: 0 0 0 100vmax var(--rail);
+  clip-path: inset(0 -100vmax);
+  border-bottom: 1px solid var(--rule);
+}
+/* The title row starts after the fixed wordmark (NavRail's .nr-brand). */
+.app-main > .pg-head { padding-left: calc(var(--wm-end) - 66px); }
+.pg-title { font: 630 15px var(--font-body); color: var(--ink); white-space: nowrap; }
+.pg-chev { color: var(--ink-3); display: inline-flex; margin: 0 -8px; }
+.pg-center { position: absolute; left: 50%; transform: translateX(-50%); }
+.pg-right { margin-left: auto; display: flex; align-items: center; gap: 20px; min-width: 0; }
+.pg-hero {
+  min-width: 0; color: var(--ink-3); font-size: 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pg-hero-alias { opacity: 0.55; }
+.pg-ask, .pg-back {
+  display: inline-flex; align-items: center; gap: 8px; flex: none;
+  height: 38px; padding: 0 18px; border-radius: 999px; cursor: pointer;
+  font: 650 14px var(--font-body); white-space: nowrap;
+}
+.pg-ask { background: var(--accent); color: var(--ink-on-accent); border: 1px solid var(--accent); }
+.pg-ask:hover { background: var(--gold-bright); }
+.pg-ask.on { box-shadow: 0 0 0 3px var(--active); }
+.pg-back { background: none; color: var(--ink); border: 1px solid var(--border-strong); border-radius: 10px; }
+.pg-back:hover { border-color: var(--accent-edge); }
+:is(.pg-ask, .pg-back):focus-visible { outline: 2px solid var(--accent-edge); outline-offset: 2px; }
+
+/* the game, as a dropdown on the breadcrumb */
+.gm { position: relative; }
+.gm-button {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 34px; padding: 0 8px; margin-left: -3px;
+  background: none; border: 1px solid transparent; border-radius: 9px;
+  color: var(--ink-2); font: 500 13px var(--font-body); cursor: pointer; white-space: nowrap;
+}
+.gm-button:hover, .gm-button.open { color: var(--ink); background: #ffffff09; border-color: var(--rule); }
+.gm-button:focus-visible { outline: 2px solid var(--accent-edge); outline-offset: 1px; }
+.gm-pop {
+  position: absolute; z-index: 80; top: calc(100% + 6px); left: 0;
+  min-width: 230px; padding: 6px;
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--surface-solid); border: 1px solid var(--border-strong); border-radius: 11px;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.6);
+}
+.gm-item {
+  display: flex; align-items: center; gap: 10px; padding: 9px 10px;
+  background: none; border: none; border-radius: 8px; text-align: left;
+  color: var(--ink-2); font: 500 13.5px var(--font-body); cursor: pointer;
+}
+.gm-item:hover:not(:disabled), .gm-item:focus-visible { background: var(--surface-2); color: var(--ink); outline: none; }
+.gm-item.on { color: var(--accent); background: var(--active); }
+.gm-item:disabled { opacity: 0.38; cursor: default; }
+.gm-label { flex: 1; }
+.gm-n { font: 500 11px var(--font-mono); color: var(--ink-3); }
+
+/* All history | Night | Tournament — the last two carry their own picker */
+.ss {
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+  background: var(--rail); border: 1px solid var(--rule); border-radius: 10px;
+}
+.ss-seg, .ss .sp-button {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 31px; padding: 0 16px; max-width: none;
+  background: none; border: none; border-radius: 7px;
+  color: var(--ink-2); font: 570 13px var(--font-body); white-space: nowrap; cursor: pointer;
+}
+.ss-seg:hover:not(:disabled), .ss .sp-button:hover { color: var(--ink); background: #ffffff09; }
+.ss-seg:disabled { opacity: 0.4; cursor: default; }
+.ss-seg.on, .ss-pick.on .sp-button {
+  color: var(--ink); background: var(--raise);
+  box-shadow: 0 2px 6px #0002, inset 0 1px 0 #ffffff0f;
+}
+.ss .sp-caret { font-size: 9px; color: var(--ink-3); margin-right: -6px; }
+:is(.ss-seg, .ss .sp-button):focus-visible { outline: 2px solid var(--accent-edge); outline-offset: -2px; }
+.ss .sp-pop { left: 50%; transform: translateX(-50%); }
+
+/* Settings → Reduce motion, switched on: everything the CSS animates stops too
+   (framer-motion is told separately, through MotionConfig in App.tsx). */
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nr, .nr-label { transition: none; }
+}
+
+/* Short windows (a 720px laptop): the same items, a little closer together,
+   so the build number at the bottom is still on screen without scrolling. */
+@media (max-height: 800px) {
+  .nr-item { height: 40px; }
+  .nr-ico { width: 40px; height: 40px; }
+  .nr-ico { margin: 0 2px; }
+  .nr-avatar { width: 33px; height: 33px; margin: 0 5.5px; }
+  .nr-sep { margin: 5px 6px; }
+}
+
+/* ——— phone: the rail becomes a slim bar along the top ———
+   An @container query on #root, like every narrow rule in the app, so the coach
+   column narrowing the page counts too. */
+@container (max-width: 720px) {
+  .app-frame { flex-direction: column; align-items: stretch; }
+  /* .shell's auto side margins would opt it out of stretching and size it to
+     its widest child (a 540px table), scrolling the phone sideways. */
+  .app-frame > .app-main { margin-left: 0; margin-right: 0; width: 100%; }
+  .nr-slot { flex: 0 0 52px; width: 100%; height: 52px; }
+  .nr,
+  .nr:is(:hover, :focus-within, .open):not(.escaped) {
+    inset: 0; width: 100%; height: 52px;
+    box-shadow: inset 0 -1px var(--rule);
+  }
+  .nr-brand { display: none; }
+  .nr-top { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 6px 0 10px; }
+  /* The phone bar: "Snapfold" (home) · the page you are on · the menu. */
+  .nr-wordmark,
+  .nr:is(:hover, :focus-within, .open):not(.escaped) .nr-wordmark { opacity: 1; visibility: visible; font-size: 20px; }
+  .nr-here { display: block; flex: 1; min-width: 0; font: 550 14px var(--font-body); color: var(--ink-3);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nr-menu {
+    display: grid; place-items: center; width: 44px; height: 44px;
+    background: none; border: none; border-radius: 12px; color: var(--ink); cursor: pointer;
+  }
+  .nr-menu:focus-visible { outline: 2px solid var(--accent-edge); }
+  .nr.open .nr-menu { background: var(--active); color: var(--accent); }
+
+  .nr-body { display: none; }
+  .nr.open .nr-body {
+    display: flex;
+    position: absolute; top: 52px; left: 0; right: 0;
+    max-height: calc(100dvh - 52px);
+    padding: 8px 12px 18px;
+    background: var(--rail);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 18px 40px #0008;
+  }
+  .nr.open .nr-label { opacity: 1; visibility: visible; }
+  .nr-version { width: auto; text-align: left; padding-left: 14px; }
+  .nr-acct-pop { left: 12px; right: 12px; top: 60px; bottom: auto; width: auto; }
+
+  /* The title line wraps under the bar: the page name and game, then the
+     switch on a row of its own, then Open in coach. Not sticky — the bar is. */
+  .pg-head { position: static; height: auto; flex-wrap: wrap; gap: 10px 12px; padding: 12px 12px 14px; margin-bottom: 14px; }
+  .app-main > .pg-head { padding-left: 12px; }
+  .pg-center { position: static; left: auto; transform: none; order: 3; width: 100%; }
+  .ss { width: 100%; }
+  .ss > * { flex: 1; }
+  .ss-seg, .ss .sp-button { width: 100%; justify-content: center; padding: 0 8px; }
+  /* the list opens under the whole switch, full width, not under one third of it */
+  .pg-center { position: relative; left: auto; }
+  .ss .sp { position: static; }
+  .ss .sp-pop { left: 0; right: 0; top: calc(100% + 6px); transform: none; width: auto; max-width: none; }
+  .pg-right { gap: 10px; }
+  .pg-hero { display: none; }
+  .pg-ask { height: 34px; padding: 0 14px; }
+}
+
+/* ——— the replayer, beside the fixed wordmark ———
+   A seam with replayer.css: the replayer draws its own header, so it has to
+   leave the wordmark's corner clear. Three columns: the hands column's first
+   row is the wordmark's (as in the design, "Snapfold" above "Hands"), so the
+   column starts one row down. Two columns or stacked: its header spans the top,
+   so it starts after the wordmark. */
+@container rp (min-width: 1101px) {
+  .shell-bleed .rp-browser {
+    padding-top: var(--rp-head, 66px);
+    /* That first row is the wordmark's corner: rail-coloured across the whole
+       hands column, so the corner ends at the column's edge, not mid-column. */
+    background: linear-gradient(to bottom, var(--rail) var(--rp-head, 66px), transparent var(--rp-head, 66px));
+    /* Its right edge starts below the top bar too, so the bar is one unbroken
+       dark band across the window (the edge is redrawn as a 1px gradient). */
+    border-right: 0;
+    /* …and the bar's bottom line runs on under this row, level with the
+       header's (its last pixel row), from where the wordmark block ends — the
+       corner itself stays line-free, like the rail below it. */
+    background-image:
+      linear-gradient(var(--border), var(--border)),
+      linear-gradient(to bottom, transparent var(--rp-head, 66px), var(--border) var(--rp-head, 66px)),
+      linear-gradient(to bottom, var(--rail) var(--rp-head, 66px), transparent var(--rp-head, 66px));
+    background-size: calc(100% - (var(--wm-end) - 66px)) 1px, 1px 100%, 100% 100%;
+    background-position: right calc(var(--rp-head, 66px) - 1px), right top, left top;
+    background-repeat: no-repeat;
+  }
+}
+@container rp (max-width: 1100px) {
+  .shell-bleed .rp-top { padding-left: calc(var(--wm-end) - 66px + 8px); }
+}
+/* Phone: the rail is a top bar and the wordmark lives in it. (A media query:
+   the nearest container here is the replayer's own, not #root.) */
+@media (max-width: 720px) {
+  .shell-bleed .rp-top { padding-left: 14px; }
+  .shell-bleed .rp-browser { padding-top: 0; }
+}

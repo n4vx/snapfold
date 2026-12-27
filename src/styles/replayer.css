@@ -1,0 +1,866 @@
+/* Snapfold — replayer (design "E"). All classes prefixed rp- to stay out of
+   theme.css's way; colours come only from the palette variables in theme.css
+   (:root derives every one of them from --tone and --cloth), except card faces,
+   suit tints and shadows. */
+
+/* What the page keeps below the grid. Named because the height calc below has
+   to subtract exactly what the shell reserves — when the two were independent
+   numbers the page scrolled by the difference. */
+:root { --rp-footer: 14px; }
+/* The shell gives the replayer the full width right of the rail and no bar
+   above it (.shell-bleed); the replayer fills it edge to edge, no footer. */
+body:has(.shell-bleed .rp-layout) { --rp-footer: 0px; }
+
+/* The replayer's breakpoints read this box, not #root: the coach panel can
+   take ~440px beside it. Widths are the replayer's own (window minus rail and
+   any panel), so they sit ~66px under the old #root-based numbers. */
+.rp-host { container: rp / inline-size; width: 100%; min-width: 0; }
+
+/* ——— the frame ———
+   Hands | header over centre + review. One screen tall on a desktop: each
+   column scrolls inside itself. Below ~640px of height there is not enough
+   room to be honest about it, so the page scrolls instead (min-height). */
+.rp-layout {
+  --rp-hands: 242px;
+  --rp-head: 66px;
+  display: grid;
+  grid-template-columns: var(--rp-hands) minmax(0, 1fr) clamp(340px, 32%, 520px);
+  grid-template-rows: var(--rp-head) minmax(0, 1fr);
+  grid-template-areas:
+    'hands top top'
+    'hands center side';
+  /* App measures any bar above the view into --rp-chrome. */
+  height: calc(100dvh - var(--rp-chrome, 62px) - var(--rp-footer));
+  min-height: 640px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  font-family: var(--font-body);
+}
+.shell-bleed .rp-layout {
+  border: 0;
+  border-radius: 0;
+  color: var(--ink);
+}
+body:has(.rp-layout) .shell { padding-bottom: var(--rp-footer); }
+
+.rp-layout h1, .rp-layout h2, .rp-layout h3 {
+  font-family: var(--font-display); color: var(--ink); margin: 0;
+  letter-spacing: -0.02em; text-transform: none;
+}
+.rp-head-spacer { flex: 1; }
+.rp-hint { color: var(--ink-3); font-size: 0.75em; font-weight: 500; cursor: help; }
+.rp-count {
+  font-family: var(--font-mono); font-size: 12px; line-height: 20px;
+  padding: 0 8px; border-radius: 6px;
+  background: var(--badge); color: var(--ink-2);
+}
+.rp-iconbtn {
+  width: 30px; height: 29px; flex: none;
+  display: grid; place-items: center;
+  background: transparent; color: var(--ink-2);
+  border: 1px solid var(--border-strong); border-radius: 8px;
+  font-size: 14px; cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.rp-iconbtn:hover:enabled { background: var(--raise); color: var(--ink); }
+.rp-iconbtn:disabled { opacity: 0.35; cursor: default; }
+.rp-layout :focus-visible { outline: 2px solid var(--accent-edge); outline-offset: 1px; }
+
+/* ——— cards in lists: small, tinted by suit ——— */
+.pcard.xs { width: 22px; height: 30px; font-size: 12px; border-radius: 4px; gap: 2px; }
+.pcard.xs .s { font-size: 0.8em; margin-top: 0; }
+.pcard.xl { width: 50px; height: 70px; font-size: 26px; border-radius: 7px; gap: 2px; }
+.pcard.tint {
+  border: 1px solid #ffffff09; box-shadow: inset 0 1px 0 #ffffff06;
+  font-family: var(--font-body); font-weight: 800;
+}
+.pcard.tint.ts-s { background: var(--raise); color: #edf0fa; }
+.pcard.tint.ts-h { background: #472933; color: #ff909c; }
+.pcard.tint.ts-d { background: #213857; color: #82b5ff; }
+.pcard.tint.ts-c { background: #1a3e34; color: #70e1ae; }
+.pcard.back.xs { background: var(--badge); border-color: var(--border); }
+
+/* ——— left: hands ——— */
+.rp-browser {
+  grid-area: hands;
+  display: flex; flex-direction: column; min-height: 0;
+  border-right: 1px solid var(--border);
+}
+.rp-hands-head {
+  flex: 0 0 var(--rp-head);
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 14px 0 18px;
+}
+.rp-hands-head h2 { font-size: 21px; }
+
+.rp-filters {
+  display: flex; flex-wrap: wrap; gap: 2px;
+  margin: 0 12px 8px; padding: 3px;
+  background: var(--bg); border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.rp-filters button {
+  flex: 1 0 auto;
+  background: none; border: 0; border-radius: 7px;
+  color: var(--ink-2); cursor: pointer;
+  font-family: var(--font-body); font-size: 12px; font-weight: 600;
+  padding: 6px 8px;
+  transition: color 0.15s, background 0.15s;
+}
+.rp-filters button:hover { color: var(--ink); }
+.rp-filters button.on { background: var(--raise); color: var(--ink); box-shadow: 0 1px 2px #0003; }
+/* Reads as a count, not a button of its own. */
+.rp-filters .rp-filter-n {
+  margin-left: 4px; font-family: var(--font-mono); font-size: 10px;
+  color: var(--grade-bad);
+}
+
+.rp-listhead, .rp-list .hand-row {
+  display: grid;
+  grid-template-columns: 30px 52px 34px minmax(0, 1fr) 22px;
+  align-items: center; gap: 4px;
+}
+.rp-listhead {
+  padding: 4px 16px 6px 20px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase;
+  color: var(--ink-3);
+  border-bottom: 1px solid var(--border);
+}
+.rp-listhead .r { text-align: right; }
+
+.rp-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 10px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.rp-list .session-head {
+  display: flex; align-items: baseline; gap: 6px;
+  font-family: var(--font-display); font-size: 11.5px; font-weight: 700;
+  color: var(--gold); letter-spacing: 0.02em;
+  padding: 10px 6px 6px;
+  position: sticky; top: 0; z-index: 2;
+  background: var(--surface-solid);
+  border-bottom: 1px solid var(--rule);
+}
+.rp-list .session-head .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+
+.rp-list .hand-row {
+  min-height: 46px; padding: 0 4px 0 10px;
+  border-radius: 9px; border: 1px solid transparent;
+  border-bottom-color: var(--rule);
+}
+.rp-list .hand-row:hover { background: var(--surface-2); }
+/* A fine pre-flop fold: faded so the eye skips it, back to full on hover or
+   when it is the hand open. */
+.rp-list .hand-row.quiet { opacity: .38; }
+.rp-list .hand-row.quiet:hover, .rp-list .hand-row.quiet.sel { opacity: 1; }
+.rp-list .hand-row .no { font-size: 12.5px; color: var(--ink-2); }
+.rp-list .hand-row .cards { display: flex; gap: 3px; }
+.rp-list .hand-row .pos { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.rp-list .hand-row .res { margin-left: 0; align-items: flex-end; font-size: 12.5px; }
+.rp-list .hand-row .res.pos { color: var(--pos); }
+.rp-list .hand-row .res.neg { color: var(--neg); }
+.rp-list .hand-row .star {
+  background: none; border: none; cursor: pointer; padding: 0;
+  color: var(--ink-3); font-size: 15px; line-height: 1;
+  transition: color 0.15s;
+}
+.rp-list .hand-row .star:hover { color: var(--grade-close); }
+.rp-list .hand-row .star.on { color: var(--grade-close); }
+
+/* ——— how each hand went ———
+   The same three colours the review grid uses, so a red row means the same
+   thing in both places. A hand the server has not reached yet gets no mark:
+   unmarked reads as "not judged", and must never read as "judged clean". */
+.rp-list .hand-row.g-mistake { box-shadow: inset 3px 0 0 var(--grade-bad); background: color-mix(in srgb, var(--grade-bad) 6%, transparent); }
+.rp-list .hand-row.g-debatable { box-shadow: inset 3px 0 0 var(--grade-close); }
+.rp-list .hand-row.g-good { box-shadow: inset 3px 0 0 var(--grade-good); }
+/* nothing was actually decided here — folded round, or all-in blind */
+.rp-list .hand-row.g-none { opacity: 0.55; }
+/* selection outranks the tint, or the row you are reading loses its highlight */
+.rp-list .hand-row.sel { background: var(--active); border-color: var(--sel-outline); opacity: 1; }
+.rp-list .hand-row.sel .no, .rp-list .hand-row.sel .pos { color: var(--gold); }
+
+.rp-empty { color: var(--ink-3); font-size: 12.5px; padding: 20px 8px; text-align: center; }
+
+/* ——— header ——— */
+.rp-top {
+  grid-area: top;
+  display: flex; align-items: center; gap: 12px;
+  padding: 0 20px;
+  /* The whole top bar is the sidebar's colour, edge to edge — one band with the
+     wordmark corner, no step where the corner ends. */
+  background: var(--rail);
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+.rp-crumb { display: flex; align-items: baseline; gap: 10px; min-width: 0; white-space: nowrap; }
+/* the game menu and the scope switch, handed down by App (see headerTools) */
+.rp-head-tools { display: flex; align-items: center; gap: 10px; margin-left: 16px; flex: none; }
+.rp-crumb-root { font-family: var(--font-display); font-size: 19px; font-weight: 700; }
+.rp-crumb .sep { color: var(--ink-3); }
+.rp-crumb .dot { color: var(--ink-3); }
+.rp-crumb-event { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rp-crumb-date { font-size: 14px; color: var(--ink-2); }
+.rp-grademark { color: var(--ink-3); font-size: 11px; }
+.rp-final { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; padding-left: 4px; }
+.rp-final .k { font-size: 14px; color: var(--ink-2); }
+.rp-final b { font-family: var(--font-mono); font-size: 21px; font-weight: 600; letter-spacing: -0.02em; }
+.rp-final b.pos { color: var(--pos); }
+.rp-final b.neg { color: var(--neg); }
+.rp-ask {
+  display: inline-flex; align-items: center; gap: 7px; flex: none;
+  background: var(--gold); color: var(--ink-on-accent);
+  border: 0; border-radius: 20px; padding: 9px 18px;
+  font-family: var(--font-body); font-size: 14.5px; font-weight: 650;
+  cursor: pointer; transition: background 0.15s;
+}
+.rp-ask:hover { background: var(--gold-bright); }
+
+.rp-chip {
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.03em;
+  border-radius: 20px; padding: 2px 10px;
+  border: 1px solid var(--border-strong); color: var(--ink-2);
+  background: var(--surface-2);
+}
+.rp-chip.bad { color: var(--grade-bad); border-color: color-mix(in srgb, var(--grade-bad) 35%, transparent); background: color-mix(in srgb, var(--grade-bad) 8%, transparent); }
+.rp-chip.warn { color: var(--grade-close); border-color: color-mix(in srgb, var(--grade-close) 35%, transparent); background: color-mix(in srgb, var(--grade-close) 8%, transparent); }
+.rp-chip.good { color: var(--grade-good); border-color: color-mix(in srgb, var(--grade-good) 40%, transparent); background: color-mix(in srgb, var(--grade-good) 8%, transparent); }
+
+/* ——— centre ——— */
+.rp-center {
+  grid-area: center;
+  display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  background: var(--bg);
+}
+
+/* equity strip */
+.rp-eq {
+  flex: 0 0 clamp(84px, 12vh, 108px);
+  display: flex; align-items: center; gap: 20px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-solid);
+}
+.rp-eq-summary { display: flex; align-items: center; gap: 14px; flex: none; }
+.rp-dial { position: relative; width: clamp(60px, 8.5vh, 75px); aspect-ratio: 1; display: grid; place-items: center; }
+.rp-dial svg { position: absolute; inset: 0; }
+.rp-dial .track { stroke: var(--guides); }
+.rp-dial .val { stroke: var(--gold); transition: stroke-dasharray 0.3s ease; }
+.rp-dial strong { font-family: var(--font-display); font-size: clamp(13.5px, 2.1vh, 17px); font-weight: 740; letter-spacing: -0.04em; }
+.rp-eq-text h3 { font-size: 17px; display: flex; align-items: center; gap: 5px; }
+.rp-eq-text > span { display: block; margin-top: 3px; font-size: 12px; color: var(--ink-2); }
+.rp-eq-graph {
+  position: relative; flex: 1; min-width: 0; align-self: stretch;
+  margin: 8px 0 6px 10px;
+}
+.rp-eq-graph::before {
+  content: ''; position: absolute; left: -10px; top: 18%; height: 64%;
+  border-left: 1px solid var(--border);
+}
+.rp-eq-graph svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rp-eq-graph .guide { stroke: var(--guides); stroke-width: 1; stroke-dasharray: 3 4; }
+.rp-eq-graph .seg { stroke: var(--gold); stroke-width: 2; stroke-linecap: round; }
+.rp-eq-graph .seg.ahead { stroke: var(--gold-dim); stroke-dasharray: 4 5; }
+.rp-eq-pt {
+  position: absolute; width: 11px; height: 11px; transform: translate(-50%, -50%);
+  border-radius: 50%; background: var(--surface-solid); border: 2px solid var(--gold);
+  pointer-events: none; z-index: 1;
+}
+.rp-eq-pt b {
+  position: absolute; left: 50%; bottom: 13px; transform: translateX(-50%);
+  font-size: 12px; font-weight: 600; color: var(--ink-2); white-space: nowrap;
+}
+.rp-eq-pt.ahead { border-color: var(--gold-dim); }
+.rp-eq-pt.ahead b { color: var(--ink-3); }
+.rp-eq-pt.cur { background: var(--gold); box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 25%, transparent); }
+.rp-eq-pt.cur b { color: var(--gold); font-weight: 720; }
+.rp-chartpin {
+  position: absolute; top: 0; bottom: 0; width: 25%; transform: translateX(-50%);
+  background: none; border: 0; border-radius: 8px; cursor: pointer;
+  color: var(--ink-2); font-family: var(--font-body); font-size: 12.5px; font-weight: 550;
+}
+.rp-chartpin span { position: absolute; left: 0; right: 0; bottom: 0; line-height: 16px; }
+.rp-chartpin.live { color: var(--gold); font-weight: 720; }
+.rp-chartpin:hover:enabled { color: var(--gold); background: color-mix(in srgb, var(--gold) 6%, transparent); }
+.rp-chartpin.none, .rp-chartpin:disabled { color: var(--ink-3); opacity: 0.5; cursor: default; }
+
+/* table stage */
+.rp-stage {
+  position: relative; flex: 1 1 auto; min-height: 300px;
+  background: radial-gradient(ellipse at 50% 48%, var(--bg-glow) 0%, var(--bg) 82%);
+  overflow: hidden;
+}
+.rp-stage-title { position: absolute; top: 12px; left: 20px; z-index: 9; animation: rp-ease-in 0.18s ease-out; }
+.rp-stage-title h1 { font-size: 22px; display: flex; align-items: center; gap: 8px; }
+.rp-title-nav { display: none; gap: 6px; margin-left: 6px; }
+.rp-opening { color: var(--ink-2); }
+.rp-star {
+  background: none; border: 0; cursor: pointer; padding: 0 2px;
+  font-size: 20px; line-height: 1; color: var(--ink-3);
+}
+.rp-star:hover, .rp-star.on { color: var(--grade-close); }
+.rp-stakes { display: flex; flex-wrap: wrap; gap: 0 8px; margin-top: 2px; font-size: 12px; color: var(--ink-2); max-width: 31ch; }
+.rp-stakes > span + span::before { content: '·'; margin-right: 8px; color: var(--ink-3); }
+.rp-stage-units { position: absolute; top: 14px; right: 20px; z-index: 9; }
+.rp-stage-table {
+  position: absolute; inset: 44px 0 0;
+  container: rp-table / size;
+  display: grid; place-items: center;
+}
+.rp-stage-bottom {
+  position: absolute; left: 20px; right: 20px; bottom: 12px; z-index: 9;
+  display: flex; align-items: center; gap: 10px;
+  font-size: 13.5px; color: var(--ink-2); white-space: nowrap;
+}
+.rp-stage-bottom .st {
+  padding: 3px 10px; border-radius: 6px;
+  background: var(--active); color: var(--gold); font-weight: 650;
+}
+.rp-price { color: var(--ink-2); }
+.rp-price b { color: var(--ink); font-family: var(--font-mono); font-weight: 600; }
+.rp-herohand { color: var(--gold); font-weight: 650; }
+@keyframes rp-ease-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+.units-toggle { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface-solid); box-shadow: 0 0 0 1px var(--rule); }
+.units-toggle .btn {
+  padding: 5px 12px; font-size: 12.5px; font-weight: 600;
+  background: none; border: 0; border-radius: 7px; color: var(--ink-2);
+}
+.units-toggle .btn:hover { color: var(--ink); background: none; }
+.units-toggle .btn.on { background: var(--raise); color: var(--ink); box-shadow: 0 1px 2px #0003; }
+
+/* action map */
+.rp-amap {
+  flex: 0 0 clamp(186px, 27vh, 246px);
+  display: flex; flex-direction: column; min-height: 0;
+  padding: 0 18px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-solid);
+}
+.rp-amap-head { flex: 0 0 52px; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rp-amap-head h2 { font-size: 19px; white-space: nowrap; }
+.rp-amap-label {
+  flex: 1; min-width: 0; padding-left: 12px; border-left: 1px solid var(--border);
+  color: var(--ink-2); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rp-amap-count { font-size: 13.5px; color: var(--ink-2); white-space: nowrap; margin-right: 4px; }
+.rp-amap-count .sl { color: var(--ink-3); margin: 0 3px; }
+.rp-stepbtn {
+  width: 44px; height: 34px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 9px; border: 1px solid var(--border-strong);
+  background: var(--panel); color: var(--ink); font-size: 16px; cursor: pointer;
+  transition: background 0.12s;
+}
+.rp-stepbtn:hover:enabled { background: var(--raise); }
+.rp-stepbtn.next { background: var(--gold); color: var(--ink-on-accent); border-color: transparent; }
+.rp-stepbtn.next:hover:enabled { background: var(--gold-bright); }
+.rp-stepbtn:disabled { opacity: 0.4; cursor: default; }
+
+.rp-amap-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.rp-amap-col { display: flex; flex-direction: column; min-height: 0; padding: 0 8px; }
+.rp-amap-col + .rp-amap-col { border-left: 1px solid var(--rule); }
+.rp-amap-st {
+  flex: none; display: flex; align-items: center; gap: 7px;
+  height: 32px; padding: 0 4px 6px; margin-bottom: 4px;
+  background: none; border: 0; border-bottom: 2px solid var(--rule);
+  font-family: var(--font-display); font-size: 15px; font-weight: 650; color: var(--ink);
+  cursor: pointer; text-align: left;
+}
+.rp-amap-st .cards { display: flex; gap: 2px; }
+.rp-amap-st .pcard.xs { width: 20px; height: 24px; flex-direction: row; gap: 1px; font-size: 11.5px; }
+.rp-amap-col.now .rp-amap-st { color: var(--gold); border-bottom-color: var(--gold); }
+.rp-amap-st.cur { color: var(--gold); }
+.rp-amap-col.ahead .rp-amap-st { color: var(--ink-3); }
+.rp-amap-col.none .rp-amap-st { color: var(--ink-3); opacity: 0.5; cursor: default; }
+.rp-amap-rowwrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rp-amap-rows { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+/* "more on this street": a small arrow over a fade, only when rows are hidden */
+.rp-amap-more {
+  position: absolute; left: 0; right: 0; height: 22px; border: 0; padding: 0; cursor: pointer;
+  font-size: 12px; line-height: 22px; color: var(--gold);
+}
+.rp-amap-more.down { bottom: 0; background: linear-gradient(to bottom, transparent, var(--bg) 70%); }
+.rp-amap-more.up { top: 0; background: linear-gradient(to top, transparent, var(--bg) 70%); }
+.rp-amap-more:hover { color: var(--gold-bright); }
+.rp-amap-rows::-webkit-scrollbar { display: none; }
+.rp-amove {
+  position: relative; width: 100%;
+  display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 6px;
+  min-height: 30px; padding: 4px 14px 4px 6px;
+  background: none; border: 0; border-radius: 7px; cursor: pointer;
+  font-family: var(--font-body); text-align: left; color: var(--ink);
+}
+.rp-amove:hover { background: var(--surface-2); }
+.rp-amove .who { font-size: 11px; line-height: 1.2; color: var(--ink-3); overflow-wrap: anywhere; text-transform: capitalize; }
+/* Never cut an amount: a long action wraps to a second line instead. */
+.rp-amove .act { display: block; font-size: 13.5px; line-height: 1.25; overflow-wrap: anywhere; }
+.rp-amove .act::first-letter { text-transform: uppercase; }
+.rp-amove.hero .who { color: var(--ink-2); }
+.rp-amove.info .act { color: var(--ink-2); font-style: italic; }
+.rp-amove .mark { font-weight: 800; margin-left: 4px; }
+.rp-amove.good .mark { color: var(--grade-good); }
+.rp-amove.debatable .mark { color: var(--grade-close); }
+.rp-amove.mistake .mark { color: var(--grade-bad); }
+.rp-amove.ahead { opacity: 0.45; }
+.rp-amove.cur { background: var(--active); }
+.rp-amove.cur .who, .rp-amove.cur .act { color: var(--gold); font-weight: 650; }
+.rp-amove.cur::after {
+  content: ''; position: absolute; right: 7px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
+  border-radius: 50%; background: var(--gold);
+}
+
+/* ——— right: decisions, then the next card ——— */
+.rp-side {
+  grid-area: side;
+  display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  border-left: 1px solid var(--border);
+}
+.rp-revtop { flex: 0 0 56px; display: flex; align-items: center; gap: 8px; padding: 0 16px 0 19px; }
+.rp-revtop h2 { font-size: 19.5px; white-space: nowrap; }
+.rp-locate {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: none; border: 0; border-radius: 6px; padding: 7px 8px; margin-right: 2px;
+  font-family: var(--font-body); font-size: 12.5px; color: var(--ink-2); cursor: pointer;
+}
+.rp-locate:hover:enabled { color: var(--gold); background: var(--active); }
+.rp-locate:disabled { opacity: 0.4; cursor: default; }
+.rp-stream { flex: 1 1 0; min-height: 140px; display: flex; flex-direction: column; }
+.rp-decisions { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rp-dlist {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 4px 14px 12px 16px;
+  scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent;
+}
+.rp-decisions > .rp-empty { padding: 24px 20px; }
+
+.rp-dcard {
+  position: relative; flex: none;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-2) 50%, var(--surface-solid));
+  padding: 9px 12px 10px 13px; cursor: pointer;
+  color: var(--ink-2);
+  transition: border-color 0.15s, background 0.15s;
+}
+.rp-dcard:hover { border-color: var(--border-strong); background: var(--surface-2); }
+/* its street is on the table, the decision is still ahead (or just behind) */
+.rp-dcard.street {
+  background: color-mix(in srgb, var(--active) 45%, var(--surface-solid));
+  border-color: color-mix(in srgb, var(--sel-outline) 55%, var(--border));
+}
+.rp-dcard.street .rp-street { color: color-mix(in srgb, var(--gold) 70%, var(--ink)); }
+.rp-dcard.cur {
+  background: linear-gradient(120deg, var(--active), color-mix(in srgb, var(--active) 70%, var(--surface-solid)));
+  border-color: var(--sel-outline);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+.rp-dcard > :not(.rp-dflash) { position: relative; z-index: 1; }
+.rp-dcard > .rp-dtop { z-index: 3; }
+.rp-dflash {
+  position: absolute; inset: 0; border-radius: inherit; z-index: 0;
+  background: var(--raise); pointer-events: none; opacity: 0;
+}
+.rp-dcard.rp-located { animation: rp-locate 0.6s ease-out; }
+@keyframes rp-locate {
+  from { box-shadow: 0 0 0 3px var(--accent-edge); }
+  to { box-shadow: 0 0 0 0 transparent; }
+}
+
+.rp-dtop { display: flex; align-items: center; gap: 8px; line-height: 23px; color: var(--ink); }
+.rp-street { font-family: var(--font-display); font-size: 16px; font-weight: 720; letter-spacing: -0.02em; }
+.rp-dcards { display: inline-flex; gap: 2px; }
+.rp-dcards .pcard.xs { width: 20px; height: 24px; flex-direction: row; gap: 1px; font-size: 11.5px; }
+.rp-dact {
+  border-left: 1px solid var(--border-strong); padding-left: 9px; margin-left: 1px;
+  font-weight: 630; font-size: 13px; color: var(--ink);
+}
+.rp-dact::first-letter { text-transform: uppercase; }
+.rp-dcard.cur .rp-street, .rp-dcard.cur .rp-dact { color: var(--gold); }
+.rp-dtop .spacer { flex: 1; }
+.rp-dmeta { margin: 0 0 6px; font-size: 11px; color: var(--ink-3); }
+
+.rp-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11.5px; font-weight: 650; line-height: 22px;
+  border-radius: 12px; padding: 0 9px; white-space: nowrap;
+}
+/* Good is green everywhere in the replayer, as on the hand list — the accent
+   is for "selected" and "current", never for a grade. */
+.rp-pill.good { color: var(--grade-good); background: color-mix(in srgb, var(--grade-good) 15%, transparent); }
+.rp-pill.debatable { color: var(--grade-close); background: color-mix(in srgb, var(--grade-close) 15%, transparent); }
+.rp-pill.mistake { color: var(--grade-bad); background: color-mix(in srgb, var(--grade-bad) 15%, transparent); }
+
+.rp-line { font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.rp-line .k { color: var(--ink-3); }
+.rp-you { font-weight: 700; color: var(--ink); }
+.rp-chart { color: var(--gold-bright); }
+.rp-facing {
+  color: var(--ink-2); font-family: var(--font-mono); font-size: 12px;
+  border-bottom: 1px dashed var(--border); padding-bottom: 3px; margin-bottom: 2px;
+}
+.rp-rangeeq { color: var(--gold-bright); }
+.rp-dnums {
+  display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px;
+  font-family: var(--font-mono); font-size: 12px; color: var(--ink-2);
+}
+.rp-dnums .k { color: var(--ink-3); font-family: var(--font-body); }
+.rp-detail { color: var(--ink-2); font-size: 12.8px; line-height: 1.45; margin-top: 4px; display: flex; flex-direction: column; gap: 3px; }
+
+/* decision card sections */
+.rp-sec { display: flex; flex-direction: column; gap: 2px; }
+.rp-sec + .rp-sec { margin-top: 7px; padding-top: 6px; border-top: 1px solid var(--rule); }
+.rp-sec-h {
+  font-family: var(--font-body);
+  font-size: 10px; font-weight: 750;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--ink-3) !important;
+  margin: 0 0 1px !important;
+}
+/* the closing section is colour-coded by how the decision actually went */
+.rp-sec-h.why { color: var(--ink) !important; }
+.rp-sec-h.read { color: var(--gold-dim) !important; }
+.rp-sec-h.good { color: var(--grade-good) !important; }
+.rp-sec-h.debatable { color: var(--grade-close) !important; }
+.rp-sec-h.mistake { color: var(--grade-bad) !important; }
+
+/* pot-odds explainer: your win % vs the break-even line */
+.rp-po { margin-top: 6px; }
+.rp-po-bar {
+  position: relative; height: 10px; border-radius: 6px;
+  background: var(--bg); border: 1px solid var(--border);
+  overflow: visible; margin: 18px 0 7px;
+}
+.rp-po-fill { position: absolute; inset: 0 auto 0 0; border-radius: 5px; transition: width 0.4s ease; }
+.rp-po-fill.ok { background: linear-gradient(90deg, var(--gold-dim), var(--gold)); }
+.rp-po-fill.ko { background: linear-gradient(90deg, color-mix(in srgb, var(--grade-bad) 35%, transparent), var(--grade-bad)); }
+/* still betting to come — show the price, don't imply a verdict */
+.rp-po-fill.open { background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 25%, transparent), var(--gold-dim)); }
+/* Equity above the price: real, but you have to play three streets to keep it.
+   Hatched so the bar stops reading as "cleared, therefore call". */
+.rp-po-unreal {
+  position: absolute; top: 0; bottom: 0; border-radius: 0 5px 5px 0;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--gold) 22%, transparent) 0 4px, transparent 4px 8px);
+  border-right: 1px solid var(--border-strong);
+}
+.rp-po-needle { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); transform: translateX(-1px); }
+.rp-po-needlelabel {
+  position: absolute; top: -17px; left: 50%; transform: translateX(-50%);
+  font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-2); white-space: nowrap;
+}
+.rp-po-text { font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.rp-po-text b { color: var(--ink); }
+.rp-po-text .pos { color: var(--pos); }
+.rp-po-text .neg { color: var(--neg); }
+/* The price and the verdict disagreeing is the thing the reader has to
+   understand, so it is not a grey footnote under four lines of hedging. */
+.rp-po-clash {
+  display: block; margin-top: 7px; padding: 7px 10px;
+  border-left: 2px solid var(--grade-close); border-radius: 0 7px 7px 0;
+  background: color-mix(in srgb, var(--grade-close) 6%, transparent); color: var(--ink-2);
+}
+.rp-po-clash b { color: var(--grade-close); }
+
+/* who computed the recommendation — a guess must never read as a solve */
+.rp-src {
+  margin-left: 7px; padding: 1px 6px; border-radius: 5px;
+  font-size: 9.5px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase;
+  border: 1px solid var(--border-strong); color: var(--ink-3);
+  vertical-align: middle; white-space: nowrap; cursor: help;
+}
+.rp-src.heuristic { border-style: dashed; }
+.rp-src.nash, .rp-src.solved { color: var(--gold-bright); border-color: var(--gold-dim); background: color-mix(in srgb, var(--gold) 8%, transparent); }
+.rp-src.unsolved { opacity: 0.7; }
+/* real EV, assumed folds — between a chart and a solve, and styled as such */
+.rp-src.ev-estimate { color: var(--grade-close); border-color: color-mix(in srgb, var(--grade-close) 35%, transparent); background: color-mix(in srgb, var(--grade-close) 7%, transparent); }
+
+/* the answer to "was that right, and by how much" */
+.rp-evline {
+  margin-top: 3px; padding: 5px 8px; border-radius: 7px;
+  font-size: 12px; line-height: 1.45; color: var(--ink-2);
+  border-left: 2px solid var(--border-strong); background: color-mix(in srgb, var(--ink) 3%, transparent);
+}
+.rp-evline .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.rp-evline b { color: var(--ink); }
+.rp-evline.ok { border-left-color: var(--grade-good); }
+.rp-evline.ok b { color: var(--grade-good); }
+.rp-evline.ko { border-left-color: var(--grade-bad); }
+.rp-evline.ko b { color: var(--grade-bad); }
+.rp-coachverdict { border-left-color: var(--accent-edge); }
+.rp-coachverdict .rp-was { font-weight: 700; }
+.rp-coachverdict .rp-was.good { color: var(--grade-good); }
+.rp-coachverdict .rp-was.debatable { color: var(--grade-close); }
+.rp-coachverdict .rp-was.mistake { color: var(--grade-bad); }
+
+/* the grade pill, and correcting it */
+.rp-grade { position: relative; display: inline-flex; }
+.rp-grade-btn { font: inherit; font-size: 11.5px; font-weight: 650; border: 1px solid transparent; cursor: pointer; transition: border-color .12s, filter .12s; }
+.rp-grade-hint { display: none; opacity: .8; }
+.rp-grade-btn:hover, .rp-grade-btn:focus-visible, .rp-grade-btn.open { border-color: currentColor; filter: brightness(1.15); }
+.rp-grade-btn:hover .rp-grade-hint, .rp-grade-btn:focus-visible .rp-grade-hint, .rp-grade-btn.open .rp-grade-hint { display: inline; }
+.rp-grade-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 150px;
+  display: flex; flex-direction: column; gap: 2px; padding: 6px;
+  background: var(--surface-solid); border: 1px solid var(--border-strong); border-radius: 10px;
+  box-shadow: 0 8px 24px #0008;
+}
+.rp-grade-menu-h { font-size: 11px; color: var(--ink-3); padding: 2px 8px 4px; }
+.rp-grade-opt {
+  font: inherit; font-size: 12.5px; text-align: left; padding: 6px 8px; border-radius: 6px;
+  border: 0; background: transparent; color: var(--ink-2); cursor: pointer;
+}
+.rp-grade-opt:hover:not(:disabled) { background: var(--surface-2); }
+.rp-grade-opt.good { color: var(--grade-good); }
+.rp-grade-opt.debatable { color: var(--grade-close); }
+.rp-grade-opt.mistake { color: var(--grade-bad); }
+.rp-grade-opt.cur { opacity: .45; cursor: default; }
+.rp-grade-err { font-size: 11.5px; color: var(--neg); padding: 4px 8px; max-width: 220px; }
+.rp-grade-err-out { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--surface-solid); border: 1px solid var(--border-strong); border-radius: 8px; }
+
+/* what we think we know about this opponent, and how thin the evidence is */
+.rp-readstats {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+  font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-2);
+}
+.rp-readstats .k { color: var(--ink-3); font-family: var(--font-body); }
+.rp-readstats b { color: var(--ink); }
+.rp-readstyle {
+  font-family: var(--font-body); font-size: 10px; font-weight: 800;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  border-radius: 20px; padding: 1px 8px; white-space: nowrap;
+  color: var(--gold-bright); background: color-mix(in srgb, var(--gold) 8%, transparent); border: 1px solid var(--gold-dim);
+}
+.rp-readmove { margin-top: 3px; font-size: 12.5px; line-height: 1.45; color: var(--ink-2); }
+.rp-readmove b { color: var(--ink); }
+.rp-readmove .muted { display: block; margin-top: 2px; font-size: 12px; }
+
+/* next card, pinned under the list */
+.rp-outpane {
+  flex: 0 0 auto; max-height: 46%; overflow-y: auto;
+  border-top: 1px solid var(--border);
+  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+}
+.rp-out { padding: 13px 20px 12px; }
+.rp-out.compact { padding: 14px 20px 16px; }
+.rp-out-head { display: flex; align-items: center; gap: 8px; min-height: 26px; margin-bottom: 6px; }
+.rp-out-head h3 { font-size: 17px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.rp-out-head .ml { margin-left: auto; font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rp-out-empty { font-size: 13px; color: var(--ink-2); }
+.rp-drawtabs { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--bg); margin-left: 4px; }
+.rp-drawtabs button {
+  background: none; border: 0; border-radius: 6px; padding: 3px 8px; cursor: pointer;
+  font-family: var(--font-body); font-size: 11.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap;
+}
+.rp-drawtabs button[aria-selected='true'] { background: var(--gold); color: var(--ink-on-accent); }
+.rp-outcome {
+  display: grid; grid-template-columns: 96px minmax(0, 1fr) 58px; align-items: center; gap: 10px;
+  min-height: 52px; padding: 6px 0;
+}
+/* the prototype's out cards: a suit-tinted tile, rank over suit */
+.rp-cardline .pcard.xs {
+  width: 26px; height: 33px; font-size: 14px; font-weight: 760; border-radius: 5px;
+  flex-direction: column; gap: 0; line-height: 1;
+}
+.rp-cardline .pcard.xs .s { font-size: 12px; }
+.rp-outcome-plain { grid-template-columns: minmax(0, 1fr) 70px; min-height: 0; padding: 5px 0; }
+.rp-outcome-plain .rp-outlabel { font-size: 13px; font-weight: 560; }
+.rp-outcome-plain .rp-outlabel small { display: inline; margin-left: 6px; }
+.rp-outcome-plain > b { font-size: 13.5px; }
+/* the street's rows never crowd out the decisions above them */
+.rp-out .rp-out-body { max-height: 228px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.rp-outcome-plain.hi > b { color: var(--gold); }
+.rp-out-note { font-size: 11.5px; color: var(--ink-3); padding-top: 8px; }
+.rp-outcome + .rp-outcome { border-top: 1px solid var(--rule); }
+.rp-outlabel { font-weight: 640; font-size: 14px; color: var(--ink); line-height: 18px; }
+.rp-outlabel small { display: block; font-weight: 480; font-size: 11.5px; color: var(--ink-3); }
+.rp-cardline { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 0; }
+.rp-outcome > b { text-align: right; font-size: 15px; font-weight: 680; letter-spacing: -0.02em; color: var(--ink); }
+.rp-outcome:first-child > b { color: var(--gold); }
+.rp-endcards { display: flex; align-items: center; gap: 4px; }
+.rp-endcards .rule { height: 24px; border-left: 1px solid var(--border-strong); margin: 0 5px; }
+.rp-endcards strong { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--gold); }
+
+/* what you can flop (preflop) */
+.fo { display: flex; flex-direction: column; gap: 1px; }
+.fo-row {
+  position: relative; display: flex; align-items: center; gap: 8px;
+  padding: 3px 8px; border-radius: 6px; overflow: hidden;
+  font-size: 12.5px; color: var(--ink-2);
+}
+.fo-bar {
+  position: absolute; left: 0; top: 0; bottom: 0; z-index: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 16%, transparent), color-mix(in srgb, var(--gold) 5%, transparent));
+  border-right: 1px solid color-mix(in srgb, var(--gold) 25%, transparent);
+  transition: width 0.35s ease;
+}
+.fo-name { position: relative; z-index: 1; }
+.fo-pct { position: relative; z-index: 1; margin-left: auto; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+.fo-row.hi { color: var(--ink); font-weight: 600; }
+.fo-row.hi .fo-bar { background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 32%, transparent), color-mix(in srgb, var(--gold) 9%, transparent)); border-right-color: var(--gold); }
+.fo-row.hi .fo-pct { color: var(--gold); }
+.fo-sep { font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); font-weight: 700; margin: 6px 0 1px; }
+.fo-note { margin-top: 7px; line-height: 1.45; }
+
+/* by the river (OddsPanel) */
+.rp-odds-block .rp-row { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; }
+.rp-odds-block .rp-row .k { color: var(--ink-3); }
+.rp-odds-block .rp-row .v { margin-left: auto; }
+.rp-odds-block .rp-odds-table { margin-top: 6px; width: 100%; }
+.rp-odds-table th, .rp-odds-table td { padding: 4px 6px !important; font-size: 11.5px; }
+.rp-odds-table .hi { color: var(--gold); }
+/* the row you are already in — context for the ones above it, not a target */
+.rp-odds-now td { color: var(--ink-3); }
+.rp-odds-tag {
+  margin-left: 6px; padding: 1px 5px; border-radius: 5px;
+  font-size: 9.5px; letter-spacing: 0.04em; text-transform: uppercase;
+  background: var(--surface-2); color: var(--ink-3); vertical-align: middle;
+}
+.rp-odds-tag.now { background: none; border: 1px solid var(--border); }
+.rp-odds-note { margin-top: 8px; line-height: 1.45; }
+
+/* ——— narrower desktops ——— */
+@container rp (max-width: 1254px) {
+  .rp-layout { --rp-hands: 214px; grid-template-columns: var(--rp-hands) minmax(0, 1fr) clamp(320px, 31%, 460px); }
+  .rp-listhead, .rp-list .hand-row { grid-template-columns: 26px 50px 30px minmax(0, 1fr) 18px; }
+  .rp-top { gap: 10px; }
+  .rp-crumb-date, .rp-crumb .dot, .rp-final .k { display: none; }
+}
+@container rp (max-width: 1254px) {
+  .rp-amove { grid-template-columns: 32px minmax(0, 1fr); gap: 5px; padding-right: 12px; }
+  .rp-amove .act { font-size: 12.5px; }
+  .rp-amap-col { padding: 0 5px; }
+}
+/* Two columns (coach panel open on a laptop): the table and the decisions
+   keep one screen between them; the hand list moves under them and the page
+   scrolls to it. The ↑/↓ beside "Hand #N" change hand without going there. */
+@container rp (max-width: 1100px) {
+  .rp-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 40%, 400px);
+    grid-template-rows: var(--rp-head) calc(100dvh - var(--rp-chrome, 62px) - var(--rp-footer) - var(--rp-head)) auto;
+    grid-template-areas:
+      'top top'
+      'center side'
+      'hands hands';
+    height: auto; min-height: 0; overflow: visible;
+  }
+  .rp-browser { border-right: 0; border-top: 1px solid var(--border); }
+  .rp-list { max-height: 340px; }
+  .rp-title-nav { display: inline-flex; }
+  .rp-eq-summary .rp-eq-text { display: none; }
+}
+
+/* ——— genuinely narrow: one column, and the page scrolls ———
+   The one-screen height is for three columns side by side; on a phone the
+   columns stack in reading order: what hand, the table, the decisions. */
+@container rp (max-width: 860px) {
+  .rp-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: 'top' 'center' 'side' 'hands';
+    height: auto; min-height: 0; overflow: visible;
+  }
+  .rp-top { flex-wrap: wrap; padding: 12px 14px; row-gap: 8px; }
+  .rp-crumb { width: 100%; }
+  .rp-crumb-date, .rp-crumb .dot { display: inline; }
+  .rp-browser { border-right: 0; border-top: 1px solid var(--border); }
+  .rp-list { max-height: 340px; }
+  .rp-side { border-left: 0; border-top: 1px solid var(--border); }
+  .rp-stream { flex: none; }
+  .rp-dlist { max-height: 70vh; }
+  .rp-outpane { max-height: none; }
+  .rp-eq { flex-basis: auto; padding: 10px 14px; flex-wrap: wrap; row-gap: 4px; }
+  .rp-eq-graph { flex-basis: 100%; margin-left: 0; }
+  .rp-eq-graph::before { display: none; }
+  .rp-eq-summary .rp-eq-text { display: block; }
+  .rp-eq-graph { height: 70px; }
+  .rp-stage { min-height: 0; display: flex; flex-direction: column; padding: 10px 0 10px; }
+  .rp-stage-title, .rp-stage-units, .rp-stage-bottom { position: static; }
+  .rp-stage-title { padding: 0 14px; }
+  .rp-stage-units { align-self: flex-end; padding: 0 14px; margin-top: -30px; }
+  .rp-stage-table { position: relative; inset: auto; container-type: inline-size; padding: 8px 44px; }
+  /* No stage height to fit when stacked: a wide enough stage keeps the drawn
+     table and scales it to the width (aspect fixed, so the measure is stable). */
+  .rp-stage-table .ft-fit.scaled { height: auto; aspect-ratio: 1.6; }
+  .rp-stage-bottom { padding: 0 14px; flex-wrap: wrap; white-space: normal; }
+  .rp-amap { flex-basis: auto; height: 300px; padding: 0 12px 10px; }
+  .rp-amap-label { display: none; }
+  .rp-amap-cols { overflow-x: auto; grid-template-columns: repeat(4, minmax(168px, 1fr)); }
+  .rp-amove .act { font-size: 13px; }
+  .rp-title-nav { display: inline-flex; }
+}
+
+/* Reduced motion: the felt already follows it (MotionConfig in PokerTable);
+   these are the replayer's own CSS movements. */
+@media (prefers-reduced-motion: reduce) {
+  .rp-stage-title, .rp-dcard.rp-located { animation: none; }
+  .rp-dial .val, .rp-po-fill, .fo-bar { transition: none; }
+}
+
+/* ——— decision card, compact (approved mock: public/mock/cards.html) ———
+   One line of spot, one row of numbers, the price bar, the read, one sentence
+   and the verdict. Everything else sits behind a dotted word (.rp-tip). */
+.rp-dcard .rp-dact { color: var(--ink); }
+.rp-dcard.cur .rp-dact { color: var(--gold); }
+.rp-dspot { display: flex; align-items: baseline; gap: 10px; margin-top: 5px; color: var(--ink-2); font-size: 13.5px; }
+.rp-dspot-t { min-width: 0; }
+.rp-dspot-t::first-letter { text-transform: uppercase; }
+.rp-dsrc { margin-left: auto; font-size: 12px; color: var(--ink-3); white-space: nowrap; flex: none; }
+.rp-dsrc.plain.solved, .rp-dsrc.plain.nash { color: var(--gold); }
+.rp-dnums2 {
+  display: flex; flex-wrap: wrap; row-gap: 4px;
+  margin-top: 9px; padding: 8px 0;
+  border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+  color: var(--ink-2); font-size: 13px;
+}
+.rp-dnums2 > * + * { border-left: 1px solid var(--border); margin-left: 12px; padding-left: 12px; }
+.rp-dnums2 b { color: var(--ink); font-weight: 700; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.rp-pbar { position: relative; height: 8px; margin: 22px 0 4px; border-radius: 5px; background: var(--bg); border: 1px solid var(--border); }
+.rp-pbar .fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 45%, transparent), var(--gold)); }
+.rp-pbar.ko .fill { background: linear-gradient(90deg, color-mix(in srgb, var(--grade-bad) 40%, transparent), var(--grade-bad)); }
+.rp-pbar .needle { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--ink); }
+.rp-pbar .needle i {
+  position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%);
+  font-style: normal; font-size: 11px; color: var(--ink-2); white-space: nowrap;
+}
+.rp-dopp { margin-top: 9px; font-size: 13px; color: var(--ink-2); }
+.rp-dopp b { color: var(--ink); }
+.rp-dwhy { margin-top: 8px; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+.rp-dwhy.clash { border-left: 2px solid var(--grade-close); padding-left: 9px; }
+.rp-dverdict { margin-top: 8px; font-size: 13.5px; line-height: 1.5; color: var(--ink); }
+.rp-dverdict.good b { color: var(--grade-good); }
+.rp-dverdict.debatable b { color: var(--grade-close); }
+.rp-dverdict.mistake b { color: var(--grade-bad); }
+.rp-dcard .rp-evline { margin-top: 8px; }
+
+/* a word with more behind it */
+.rp-tip {
+  cursor: help; outline: none;
+  text-decoration: underline dotted color-mix(in srgb, var(--ink-3) 80%, transparent);
+  text-underline-offset: 3px;
+}
+.rp-tip:focus-visible { outline: 2px solid var(--accent-edge); outline-offset: 2px; border-radius: 3px; }
+.rp-pop {
+  position: fixed; z-index: 1000; width: 330px; max-width: calc(100vw - 16px);
+  display: flex; flex-direction: column; gap: 5px;
+  background: var(--surface-solid); border: 1px solid var(--border-strong); border-radius: 10px;
+  padding: 10px 12px; color: var(--ink-2);
+  font-family: var(--font-body); font-size: 12.5px; line-height: 1.5; font-weight: 450;
+  box-shadow: 0 10px 28px #000a;
+  text-align: left; white-space: normal; cursor: default;
+}
+.rp-pop.wide { width: 300px; }
+.rp-pop b { color: var(--ink); }
+.rp-pop .muted { color: var(--ink-3); }
+.rp-pop-line { display: block; }
+.rp-pop-k { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); font-weight: 700; }
+.rp-rgrid { display: grid; grid-template-columns: repeat(13, 1fr); gap: 1px; }
+.rp-rgrid i {
+  font-style: normal; font-size: 7.5px; line-height: 17px; text-align: center; border-radius: 2px;
+  background: var(--surface-2); color: var(--ink-3);
+}
+.rp-rgrid i.on { background: color-mix(in srgb, var(--gold) 70%, transparent); color: var(--ink-on-accent); font-weight: 700; }
+.rp-rgrid i.me { outline: 2px solid var(--ink); outline-offset: -1px; }
+
+/* the range-chart trigger that replaced the "Guideline" word */
+.rp-dsrc-range { color: var(--gold); }
+.rp-range-ico { font-size: 12px; margin-right: 2px; }

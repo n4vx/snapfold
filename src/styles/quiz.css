@@ -1,0 +1,279 @@
+/* Snapfold — quiz. The design suite's quiz.png / feedback.png: practice topics
+   on the left, one multiple-choice question on the right. Everything is qz-. */
+
+.qz-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 0 40px;
+  align-items: start;
+}
+.qz-layout > * { min-width: 0; }
+
+/* ——— practice topics ——— */
+.qz-topics {
+  padding: 22px 18px 30px 0;
+  border-right: 1px solid var(--border);
+  min-height: 70vh;
+  display: flex; flex-direction: column;
+}
+.qz-kicker, .qz-group {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--ink-3);
+}
+.qz-kicker { margin: 0 10px 14px; }
+.qz-group { margin: 16px 10px 6px; font-size: 10.5px; }
+
+.qz-review {
+  display: block; margin: 0 0 4px; padding: 10px 12px;
+  border: 1px solid var(--sel-outline, var(--border)); border-radius: 10px;
+  color: var(--gold); text-decoration: none; font-weight: 620; font-size: 13.5px;
+}
+.qz-review:hover, .qz-review.on { background: var(--active); }
+
+.qz-topic {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 12px 11px; border-radius: 10px; margin-bottom: 3px;
+  color: var(--ink); text-decoration: none; line-height: 1.45;
+}
+.qz-topic:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.qz-topic.on { background: var(--active); }
+.qz-topic-no { font: 500 12px/21px var(--font-mono, monospace); color: var(--ink-3); flex: 0 0 auto; }
+.qz-topic.on .qz-topic-no, .qz-topic.on b { color: var(--gold); }
+.qz-topic-text { min-width: 0; }
+.qz-topic b { display: block; font-weight: 610; font-size: 14px; }
+.qz-topic small {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  margin-top: 4px; color: var(--ink-3); font-size: 12.5px;
+}
+.qz-due {
+  font-size: 10.5px; font-weight: 650; color: var(--gold);
+  border: 1px solid var(--gold-dim, var(--border)); border-radius: 6px; padding: 0 5px;
+}
+.qz-note { margin: 6px 10px; }
+
+/* five cells, filled up to the level */
+.qz-bar { display: inline-flex; gap: 2px; flex: 0 0 auto; }
+.qz-bar span { width: 10px; height: 6px; border-radius: 2px; background: var(--border); }
+.qz-bar span.on { background: var(--gold); }
+
+.qz-new { display: flex; gap: 6px; margin: 14px 4px 0; }
+.qz-new input {
+  flex: 1 1 auto; min-width: 0;
+  padding: 7px 10px; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--surface-solid); color: var(--ink);
+  font: inherit; font-size: 12.5px;
+}
+
+.qz-link {
+  background: none; border: none; padding: 0; cursor: pointer;
+  color: var(--ink-3); text-decoration: underline; font: inherit; font-size: 12px;
+}
+.qz-link:hover { color: var(--ink); }
+
+/* ——— the question side ——— */
+.qz-body { max-width: 920px; width: 100%; margin: 0 auto; padding: 22px 0 40px; }
+.qz-head {
+  display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+  padding-bottom: 10px; margin-bottom: 22px; border-bottom: 1px solid var(--border);
+}
+.qz-head h3 { margin: 0; font: 650 14px var(--font-display); color: var(--ink-2); }
+.qz-head .qz-link { margin-left: auto; }
+.qz-back { display: none; margin-bottom: 10px; font-size: 13px; }
+
+.qz-intro { padding-top: 10px; max-width: 640px; }
+.qz-intro h1, .qz-end h1 { font: 760 32px var(--font-display); letter-spacing: -0.03em; margin: 0 0 14px; color: var(--ink); }
+.qz-intro p { font-size: 15px; line-height: 1.7; color: var(--ink-2); margin: 0 0 14px; }
+.qz-intro .qz-lead { font-size: 17px; color: var(--ink); }
+
+.qz-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.qz-eyebrow { display: inline-flex; align-items: center; gap: 8px; color: var(--gold); font-weight: 600; font-size: 13.5px; }
+.qz-eyebrow-topic { color: var(--ink-3); font-weight: 500; }
+.qz-qmark {
+  display: inline-grid; place-items: center; width: 19px; height: 19px;
+  border: 1.6px solid currentColor; border-radius: 50%; font-size: 11px; font-weight: 800;
+}
+.qz-progress { display: flex; gap: 6px; }
+.qz-progress i { width: 35px; height: 5px; border-radius: 4px; background: var(--border); }
+.qz-progress i.past { background: var(--sel-outline, var(--gold-dim)); }
+.qz-progress i.now { background: var(--gold); }
+
+.qz-question {
+  margin: 34px 0 12px;
+  font: 760 clamp(26px, 3.4vw, 38px) / 1.15 var(--font-display);
+  letter-spacing: -0.03em; color: var(--ink);
+}
+.qz-context { margin: 0 0 6px; font-size: 16px; line-height: 1.6; color: var(--ink-2); }
+.qz-facing { color: var(--ink-3); }
+
+.qz-practise {
+  display: grid; grid-template-columns: 1.15fr 1fr; gap: 42px; align-items: center;
+  margin-top: 26px;
+}
+.qz-practise.no-spot { grid-template-columns: minmax(0, 560px); }
+.qz-spot .mini-table { padding: 22px 0 46px; }
+.qz-spot-foot {
+  display: flex; justify-content: space-between; gap: 10px;
+  margin: 0 8px; font-size: 13px; color: var(--ink-2);
+}
+.qz-spot-foot b { color: var(--ink); font-weight: 650; }
+
+.qz-answers { display: grid; gap: 10px; }
+.qz-answers button {
+  display: flex; align-items: center; gap: 13px;
+  padding: 14px 18px; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--surface-2, var(--surface-solid));
+  color: var(--ink); font: inherit; font-weight: 590; font-size: 15px; text-align: left;
+  cursor: pointer; transition: background 0.12s, border-color 0.12s, opacity 0.12s;
+}
+.qz-answers button:disabled { cursor: default; }
+.qz-key {
+  flex: 0 0 auto; width: 29px; line-height: 29px; text-align: center;
+  border-radius: 7px; background: var(--raise, var(--border)); color: var(--ink-2); font-size: 13px;
+}
+.qz-answer-text { flex: 1 1 auto; min-width: 0; }
+.qz-tick { margin-left: auto; font-size: 17px; }
+.qz-answers button:hover:enabled,
+.qz-answers button.yes {
+  background: var(--active); border-color: var(--gold); color: var(--gold);
+}
+.qz-answers button.no {
+  background: color-mix(in srgb, var(--neg) 6%, transparent);
+  border-color: var(--neg); color: var(--neg);
+}
+.qz-answers button.dim { opacity: 0.45; }
+
+.qz-bottom, .qz-feedback {
+  margin-top: 34px; padding: 20px 0; border-top: 1px solid var(--border);
+}
+.qz-bottom { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.qz-kbd { font-size: 15px; }
+.qz-go { color: var(--gold); font-weight: 600; font-size: 14.5px; text-decoration: none; }
+.qz-go:hover { text-decoration: underline; }
+.qz-go span { margin-left: 4px; }
+
+.qz-feedback h4 { margin: 0 0 6px; font: 700 19px var(--font-display); color: var(--gold); }
+.qz-feedback.no h4 { color: var(--neg); }
+.qz-feedback p { margin: 6px 0; font-size: 15px; line-height: 1.65; color: var(--ink); max-width: 75ch; }
+.qz-feedback p.small { font-size: 12.5px; color: var(--ink-3); }
+.qz-working { color: var(--ink-2) !important; font-size: 14px !important; }
+.qz-feedback-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; flex-wrap: wrap; }
+.qz-links { display: flex; gap: 22px; flex-wrap: wrap; }
+.btn.qz-primary {
+  background: var(--gold); border-color: transparent; color: var(--ink-on-accent, #111);
+  font-weight: 650; padding: 10px 20px; border-radius: 10px; font-size: 14.5px;
+}
+.btn.qz-primary:hover:not(:disabled) { background: var(--gold-bright, var(--gold)); }
+
+/* waiting, starting, and what the coach said instead of a question */
+.qz-state { padding: 30px 0; }
+.qz-start, .qz-said { padding: 30px 0; display: grid; gap: 16px; justify-items: start; max-width: 620px; }
+.qz-start p, .qz-said p { margin: 0; font-size: 15px; line-height: 1.65; color: var(--ink-2); }
+.qz-said-text { white-space: pre-wrap; color: var(--ink) !important; }
+.qz-wait { display: flex; align-items: center; gap: 12px; padding: 60px 0; color: var(--ink-2); font-size: 14.5px; }
+.qz-spinner {
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 2px solid var(--border); border-top-color: var(--gold);
+  animation: qz-spin 0.9s linear infinite;
+}
+@keyframes qz-spin { to { transform: rotate(360deg); } }
+
+/* the end of a round */
+.qz-end { padding: 30px 0; display: grid; gap: 12px; justify-items: start; }
+.qz-end-list { list-style: none; margin: 4px 0 14px; padding: 0; width: 100%; }
+.qz-end-list li {
+  display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+  padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14.5px;
+}
+.qz-end-mark { width: 16px; font-weight: 800; }
+.qz-end-list li.yes .qz-end-mark { color: var(--gold); }
+.qz-end-list li.no .qz-end-mark { color: var(--neg); }
+.qz-end-q { flex: 1 1 260px; color: var(--ink); }
+.qz-end-q small { color: var(--ink-3); }
+.qz-end-links { display: flex; gap: 16px; }
+.qz-end-links a { color: var(--gold); font-weight: 600; font-size: 13.5px; text-decoration: none; }
+
+/* the skill map, folded under the question */
+.qz-map { margin-top: 26px; border-top: 1px solid var(--border); }
+.qz-map-note { margin-top: 20px; }
+.qz-map-sum {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  cursor: pointer; padding: 12px 0; font-size: 13px; color: var(--ink-2);
+}
+.qz-idea {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto 150px 130px;
+  gap: 12px; align-items: center;
+  padding: 7px 0; border-bottom: 1px solid var(--border);
+}
+.qz-idea-name { font-size: 13.5px; color: var(--ink); line-height: 1.4; }
+.qz-idea-level { color: var(--ink-2); }
+.qz-idea-due { text-align: right; }
+.qz-mis { margin-top: 12px; }
+.qz-mis ul { margin: 4px 0 0 18px; font-size: 13px; color: var(--ink-2); }
+
+/* Phone and narrow windows: one thing at a time. */
+@container (max-width: 900px) {
+  .qz-layout { grid-template-columns: minmax(0, 1fr); }
+  .qz-topics { border-right: none; min-height: 0; padding-right: 0; }
+  .qz-layout.has-topic .qz-topics { display: none; }
+  .qz-back { display: inline-block; }
+  .qz-practise { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .qz-question { margin-top: 20px; }
+  .qz-progress i { width: 22px; }
+  .qz-idea {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "name name" "bar level" "due due";
+    gap: 4px 10px;
+  }
+  .qz-idea-name { grid-area: name; }
+  .qz-idea .qz-bar { grid-area: bar; }
+  .qz-idea-level { grid-area: level; }
+  .qz-idea-due { grid-area: due; text-align: left; }
+}
+
+/* Wide: the quiz fits the window (.app-fit, rail.css). The topic list scrolls
+   on its own; the question is sized to the window's height so it all shows,
+   and only scrolls inside its own column if a long answer still overruns. */
+@container (min-width: 901px) {
+  .qz-layout { height: 100%; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .qz-topics { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .qz-topics > * { flex: none; }
+  .qz-body { min-height: 0; overflow-y: auto; padding: clamp(12px, 2.4vh, 22px) 4px 12px; }
+  .qz-head { margin-bottom: clamp(10px, 2.2vh, 22px); }
+  .qz-question { margin: clamp(12px, 3vh, 34px) 0 clamp(6px, 1.2vh, 12px); font-size: clamp(22px, min(3.4vw, 4vh), 38px); }
+  .qz-context { font-size: clamp(14px, 1.9vh, 16px); }
+  .qz-practise { margin-top: clamp(8px, 2.2vh, 26px); }
+  .qz-spot .mini-table { padding: clamp(12px, 2vh, 22px) 0 clamp(36px, 5vh, 46px); }
+  .qz-spot .mini-table-oval { width: min(94%, 50vh); }
+  .qz-answers { gap: clamp(6px, 1.1vh, 10px); }
+  .qz-answers button { padding-block: clamp(7px, 1.5vh, 14px); }
+  .qz-bottom, .qz-feedback { margin-top: clamp(10px, 2.6vh, 34px); padding: clamp(10px, 1.8vh, 20px) 0; }
+  .qz-feedback p { margin: 4px 0; font-size: clamp(14px, 1.8vh, 15px); line-height: 1.55; }
+  .qz-feedback-row { margin-top: clamp(6px, 1.4vh, 14px); }
+  .qz-map { margin-top: clamp(0px, 1.6vh, 26px); }
+  /* Answered: the explanation on the left, the links and Next beside it rather
+     than under it, and held in view if a long explanation does overrun. */
+  .qz-feedback { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 32px; }
+  .qz-feedback > * { grid-column: 1; }
+  .qz-feedback p { max-width: none; }
+  .qz-feedback .qz-feedback-row {
+    grid-column: 2; grid-row: 1 / span 4; align-self: end;
+    position: sticky; bottom: 0; margin: 0;
+    flex-direction: column; align-items: flex-end; flex-wrap: nowrap; gap: 12px;
+  }
+  .qz-feedback .qz-links { flex-direction: column; align-items: flex-end; gap: 6px; }
+
+  /* A laptop's height: answered, the spot gives up room to the explanation. */
+  @media (max-height: 940px) {
+    .qz-body:has(.qz-feedback) .qz-map { display: none; }
+    .qz-card:has(.qz-feedback) .qz-spot .mini-table-oval { width: min(94%, 40vh); }
+    .qz-card:has(.qz-feedback) .qz-answers { gap: 6px; }
+    .qz-card:has(.qz-feedback) .qz-answers button { padding-block: clamp(4px, 1vh, 9px); }
+  }
+  @media (max-height: 700px) {
+    .qz-spot .mini-table .pcard.md { width: 30px; height: 42px; font-size: 15px; }
+    .qz-spot .mini-table .pcard.lg { width: 38px; height: 53px; font-size: 18px; }
+    .qz-spot .mini-table .mini-table-blank { width: 28px; height: 40px; }
+    .qz-spot .mini-table { padding-bottom: 28px; }
+    .qz-feedback p { font-size: 13.5px; line-height: 1.45; }
+  }
+}

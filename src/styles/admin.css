@@ -1,0 +1,48 @@
+/* Snapfold — the owner's admin page (views/Admin.tsx). */
+
+/* The app's pages scroll inside themselves; this one scrolls the window. At the
+   app's fixed height the background would start over below the first screen. */
+:is(html, body, #root):has(.ad) { height: auto; min-height: 100%; }
+
+.ad { max-width: 1000px; margin: 0 auto; padding: 32px 24px 72px; }
+.ad section { margin-top: 44px; }
+.ad h2 { margin-bottom: 14px; }
+.ad h2 .ad-quiet { font-weight: 500; }
+.ad-quiet { color: var(--ink-3); font-size: var(--t-small); }
+
+.ad-top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+.ad-top-links { display: flex; gap: 18px; font-size: var(--t-small); }
+.ad-top-links a, .ad-top-links button {
+  background: none; border: 0; padding: 0; cursor: pointer; font: inherit;
+  color: var(--ink-2); text-decoration: none;
+}
+.ad-top-links a:hover, .ad-top-links button:hover { color: var(--ink); text-decoration: underline; }
+
+.ad-error { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.ad-msg { margin-bottom: 12px; color: var(--grade-good); }
+.ad-msg.bad { color: var(--neg); }
+
+.ad-reqs { list-style: none; }
+.ad-reqs li {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap;
+  padding: 14px 0; border-bottom: 1px solid var(--rule);
+}
+.ad-req-who { flex: 1 1 320px; min-width: 0; overflow-wrap: anywhere; }
+.ad-req-who .ad-quiet { margin-left: 10px; }
+.ad-req-who p { margin-top: 4px; color: var(--ink-2); line-height: 1.5; max-width: 62ch; }
+.ad-req-do { display: flex; gap: 8px; }
+.ad-decided { margin-top: 16px; }
+.ad-decided summary { cursor: pointer; color: var(--ink-2); font-size: var(--t-small); }
+
+.ad-scroll { overflow-x: auto; }
+.ad table.data td { vertical-align: top; white-space: nowrap; }
+.ad table.data td small { display: block; margin-top: 2px; color: var(--ink-3); font-size: var(--t-small); white-space: normal; }
+.ad table.data td.num { font-family: var(--font-body); font-size: var(--t-body); font-variant-numeric: tabular-nums; }
+.ad table.data a { color: var(--gold); }
+.ad .ad-scroll + .ad-quiet { margin-top: 10px; }
+
+.ad-db { margin-top: 24px; max-width: 420px; }
+.ad-db-k { display: flex; justify-content: space-between; gap: 12px; font-size: var(--t-small); color: var(--ink-2); }
+.ad-bar { height: 6px; margin-top: 8px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.ad-bar i { display: block; height: 100%; background: var(--gold); }
+.ad-bar.high i { background: var(--grade-bad); }

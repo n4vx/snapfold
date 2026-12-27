@@ -1,0 +1,231 @@
+{
+ "id": "wx:7004",
+ "handId": "7004",
+ "file": "Friday Deepstack.txt",
+ "index": 3,
+ "gameType": "tournament",
+ "tournamentName": "Friday Deepstack",
+ "buyIn": "4.50\u20ac + 0.50\u20ac",
+ "level": 7,
+ "ante": 25,
+ "sb": 100,
+ "bb": 200,
+ "currency": "chips",
+ "timestamp": "2026-12-25T19:13:15.000Z",
+ "tableName": "Friday Deepstack \u00b7 04",
+ "maxSeats": 6,
+ "buttonSeat": 2,
+ "seats": [
+  {
+   "seat": 1,
+   "name": "Nova",
+   "stack": 6425,
+   "bounty": null
+  },
+  {
+   "seat": 2,
+   "name": "Rio",
+   "stack": 13025,
+   "bounty": null
+  },
+  {
+   "seat": 3,
+   "name": "Koda",
+   "stack": 21525,
+   "bounty": null
+  },
+  {
+   "seat": 4,
+   "name": "Atlas",
+   "stack": 14725,
+   "bounty": null
+  },
+  {
+   "seat": 5,
+   "name": "Mika",
+   "stack": 11575,
+   "bounty": null
+  },
+  {
+   "seat": 6,
+   "name": "Vesper",
+   "stack": 25725,
+   "bounty": null
+  }
+ ],
+ "heroName": "Nova",
+ "heroCards": [
+  "Jd",
+  "Js"
+ ],
+ "board": [
+  "Ts",
+  "7c",
+  "2d",
+  "5h",
+  "6c"
+ ],
+ "actions": [
+  {
+   "street": "blinds",
+   "player": "Nova",
+   "type": "ante",
+   "amount": 25
+  },
+  {
+   "street": "blinds",
+   "player": "Rio",
+   "type": "ante",
+   "amount": 25
+  },
+  {
+   "street": "blinds",
+   "player": "Koda",
+   "type": "ante",
+   "amount": 25
+  },
+  {
+   "street": "blinds",
+   "player": "Atlas",
+   "type": "ante",
+   "amount": 25
+  },
+  {
+   "street": "blinds",
+   "player": "Mika",
+   "type": "ante",
+   "amount": 25
+  },
+  {
+   "street": "blinds",
+   "player": "Vesper",
+   "type": "ante",
+   "amount": 25
+  },
+  {
+   "street": "blinds",
+   "player": "Koda",
+   "type": "sb",
+   "amount": 100
+  },
+  {
+   "street": "blinds",
+   "player": "Atlas",
+   "type": "bb",
+   "amount": 200
+  },
+  {
+   "street": "preflop",
+   "player": "Mika",
+   "type": "fold",
+   "amount": 0
+  },
+  {
+   "street": "preflop",
+   "player": "Vesper",
+   "type": "fold",
+   "amount": 0
+  },
+  {
+   "street": "preflop",
+   "player": "Nova",
+   "type": "raise",
+   "amount": 300,
+   "to": 500
+  },
+  {
+   "street": "preflop",
+   "player": "Rio",
+   "type": "fold",
+   "amount": 0
+  },
+  {
+   "street": "preflop",
+   "player": "Koda",
+   "type": "fold",
+   "amount": 0
+  },
+  {
+   "street": "preflop",
+   "player": "Atlas",
+   "type": "call",
+   "amount": 300
+  },
+  {
+   "street": "flop",
+   "player": "Atlas",
+   "type": "check",
+   "amount": 0
+  },
+  {
+   "street": "flop",
+   "player": "Nova",
+   "type": "bet",
+   "amount": 450
+  },
+  {
+   "street": "flop",
+   "player": "Atlas",
+   "type": "call",
+   "amount": 450
+  },
+  {
+   "street": "turn",
+   "player": "Atlas",
+   "type": "check",
+   "amount": 0
+  },
+  {
+   "street": "turn",
+   "player": "Nova",
+   "type": "bet",
+   "amount": 1300
+  },
+  {
+   "street": "turn",
+   "player": "Atlas",
+   "type": "call",
+   "amount": 1300
+  },
+  {
+   "street": "river",
+   "player": "Atlas",
+   "type": "bet",
+   "amount": 4150
+  },
+  {
+   "street": "river",
+   "player": "Nova",
+   "type": "call",
+   "amount": 4150,
+   "allIn": true
+  }
+ ],
+ "showdown": [
+  {
+   "player": "Nova",
+   "cards": [
+    "Jd",
+    "Js"
+   ],
+   "desc": null
+  },
+  {
+   "player": "Atlas",
+   "cards": [
+    "9h",
+    "8h"
+   ],
+   "desc": null
+  }
+ ],
+ "winners": [
+  {
+   "player": "Atlas",
+   "amount": 13050
+  }
+ ],
+ "totalPot": 13050,
+ "rake": 0,
+ "site": "winamax"
+}

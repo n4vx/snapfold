@@ -1,0 +1,87 @@
+/* Snapfold — the shove/fold record. Prefixed pf-. */
+
+.pf-figs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 46px;
+  margin: 18px 0 4px;
+}
+
+.pf-fig { min-width: 120px; }
+
+.pf-n {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 740;
+  line-height: 1.05;
+  color: var(--ink);
+  letter-spacing: -0.035em;
+}
+.pf-n.pos { color: var(--money-up); }
+.pf-n.neg { color: var(--money-down); }
+
+.pf-k {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.pf-sub { margin-top: 1px; }
+
+/* The two error directions, kept adjacent — which is larger is the whole point,
+   so they are never allowed onto separate rows. */
+.pf-split { display: flex; gap: 22px; }
+.pf-half { display: flex; flex-direction: column; }
+.pf-half b {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.pf-half b.neg { color: var(--money-down); }
+.pf-half em {
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+
+/* The conclusion, given the weight a conclusion deserves. */
+.pf-lean {
+  margin: 16px 0 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--gold);
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  max-width: 70ch;
+}
+
+.pf-caveat {
+  margin-top: 14px;
+  max-width: 72ch;
+  line-height: 1.55;
+}
+
+.pf-h4 {
+  margin: 26px 0 8px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 690;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.pf-link {
+  color: var(--ink-2);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+.pf-link:hover {
+  color: var(--gold-bright);
+  border-bottom-color: var(--gold-dim);
+}
+
+@container (max-width: 700px) {
+  .pf-figs { gap: 14px 28px; }
+  .pf-n { font-size: 25px; }
+}

@@ -1,0 +1,40 @@
+/* Snapfold — the way in. */
+
+.login { display: flex; flex-direction: column; gap: 8px; max-width: 380px; }
+
+.login-label {
+  font-family: var(--font-body); font-size: 10.5px; font-weight: 700;
+  letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-3);
+}
+
+/* Present to a password manager, absent to everyone else. `display: none` would
+   hide it from the manager too, which is the one thing it must not do. */
+.login-user {
+  position: absolute; width: 1px; height: 1px;
+  opacity: 0; pointer-events: none;
+  border: 0; padding: 0; margin: -1px; overflow: hidden;
+}
+
+.login-row { display: flex; gap: 8px; }
+.login-input {
+  flex: 1 1 auto; min-width: 0;
+  background: var(--surface-solid); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 9px;
+  /* 16px, and not smaller: iOS zooms the whole page in on a focused input under
+     16px, which on a phone lands him in a form he then has to pinch back out of. */
+  padding: 9px 12px; font-family: var(--font-body); font-size: 16px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.login-input:focus {
+  outline: none; border-color: var(--sel-outline);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 18%, transparent);
+}
+.login-row .btn { flex: 0 0 auto; white-space: nowrap; }
+
+.login-error { color: var(--neg); font-size: 12.5px; line-height: 1.5; }
+.login-note { color: var(--ink-3); font-size: 11.5px; line-height: 1.5; max-width: 44ch; }
+
+.login-link {
+  align-self: flex-start; background: none; border: 0; padding: 0; cursor: pointer;
+  color: var(--gold); font: inherit; font-size: 12px; text-decoration: underline;
+}

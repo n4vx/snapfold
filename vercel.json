@@ -1,0 +1,30 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "git": { "deploymentEnabled": false },
+  "functions": {
+    "api/coach/chat.js": { "includeFiles": "public/preflop-equity.bin", "maxDuration": 300 },
+    "api/grade.js": { "includeFiles": "public/preflop-equity.bin", "maxDuration": 800 },
+    "api/import.js": { "includeFiles": "public/preflop-equity.bin", "maxDuration": 800 }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Content-Security-Policy", "value": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    }
+  ],
+  "rewrites": [
+    { "source": "/api/coach/verdicts", "destination": "/api/analysis/status?part=verdicts" },
+    { "source": "/api/account", "destination": "/api/login?account=1" },
+    { "source": "/api/admin", "destination": "/api/login?admin=1" },
+    { "source": "/api/solves", "destination": "/api/analysis/status?part=solves" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
+}

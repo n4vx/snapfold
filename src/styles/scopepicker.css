@@ -1,0 +1,116 @@
+/* Snapfold — the history picker. Prefixed sp-. */
+
+.sp { position: relative; }
+
+.sp-button {
+  display: flex; align-items: center; gap: 8px;
+  max-width: 340px; padding: 5px 10px;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 9px; color: var(--ink); cursor: pointer;
+  font-family: var(--font-body); font-size: 12.5px;
+  transition: border-color 0.15s;
+}
+.sp-button:hover, .sp-button.open { border-color: var(--border-strong); background: var(--raise); }
+.sp-current { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-caret { color: var(--ink-3); font-size: 10px; }
+
+/* ——— the popover ———
+   Bounded and scrolling: as a native select this was as tall as the list, and
+   the list only grows. */
+.sp-pop {
+  position: absolute; z-index: 70; top: calc(100% + 6px); left: 0;
+  width: 420px; max-width: min(92vw, 420px);
+  display: flex; flex-direction: column;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong); border-radius: 12px;
+  box-shadow: 0 16px 44px #0009;
+  overflow: hidden;
+}
+.sp-search {
+  flex: 0 0 auto; margin: 8px; padding: 7px 10px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+  color: var(--ink); font-family: var(--font-body); font-size: 12.5px;
+}
+.sp-search:focus { outline: none; border-color: var(--sel-outline); }
+.sp-list { flex: 1 1 auto; overflow-y: auto; max-height: 58vh; padding: 0 6px 8px; }
+/* Nights and single tournaments are different grains of the same list, so they
+   are labelled rather than merged into one run of near-identical rows. */
+.sp-group {
+  font-family: var(--font-body); font-size: 10px; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3);
+  padding: 12px 10px 5px;
+}
+
+.sp-row {
+  width: 100%; display: flex; flex-direction: column; gap: 2px;
+  padding: 7px 9px; border: none; border-radius: 8px; background: none;
+  cursor: pointer; text-align: left;
+  border-left: 2px solid transparent;
+  transition: background 0.12s;
+}
+.sp-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.sp-row.on { background: var(--active); border-left-color: var(--gold); }
+.sp-name {
+  display: flex; align-items: baseline; gap: 7px;
+  font-size: 13px; color: var(--ink-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sp-row.on .sp-name { color: var(--gold-bright); }
+.sp-tag {
+  font-family: var(--font-mono); font-size: 9.5px; font-style: normal;
+  text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3);
+  border: 1px solid var(--border-strong); border-radius: 4px; padding: 0 4px;
+}
+/* The line that tells two identical-looking tournaments apart. */
+.sp-meta {
+  display: flex; align-items: baseline; gap: 10px;
+  font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3);
+}
+.sp-when { color: var(--ink-2); }
+.sp-hands { opacity: 0.75; }
+.sp-row.wide .sp-meta { font-family: var(--font-body); font-size: 11px; }
+
+.sp-sep { height: 1px; background: var(--border); margin: 6px 9px; }
+.sp-empty { color: var(--ink-3); padding: 8px 9px; }
+
+@container (max-width: 560px) {
+  .sp-pop { width: min(92vw, 420px); }
+  .sp-button { max-width: 200px; }
+}
+
+/* Nights or tournaments — one at a time.
+   They used to be two labelled runs in one scrolling list, which is fine at three
+   nights and useless at nineteen: every single tournament sat below the fold. */
+.sp-grain {
+  flex: 0 0 auto; display: flex; gap: 4px;
+  margin: 0 8px 8px; padding: 3px;
+  background: var(--rail); border: none; border-radius: 9px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.sp-tab {
+  flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 6px 8px; border: none; border-radius: 6px; background: none;
+  color: var(--ink-3); cursor: pointer;
+  font-family: var(--font-body); font-size: 12px; font-weight: 610;
+  transition: background 0.12s, color 0.12s;
+}
+.sp-tab:hover { color: var(--ink-2); }
+.sp-tab.on { background: var(--raise); color: var(--ink); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent), 0 1px 2px #0003; }
+.sp-tab:focus-visible { outline: 2px solid var(--gold-dim); outline-offset: 1px; }
+/* The count earns its place when filtering: it says where the matches are before
+   he has to go and look. */
+.sp-tab-n {
+  font-family: var(--font-mono); font-size: 10px; font-weight: 500;
+  letter-spacing: 0; color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.sp-tab.on .sp-tab-n { color: var(--gold); }
+
+/* Shown only when the filter matched nothing here and something there. */
+.sp-elsewhere {
+  width: 100%; margin-top: 4px; padding: 8px 9px;
+  border: 1px dashed var(--border-strong); border-radius: 8px; background: none;
+  color: var(--ink-2); cursor: pointer;
+  font-family: var(--font-body); font-size: 12px; text-align: left;
+}
+.sp-elsewhere:hover { border-color: var(--gold-dim); color: var(--ink); }

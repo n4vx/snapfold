@@ -1,0 +1,54 @@
+/* Snapfold — per-tournament stack chart. Prefixed sc-. */
+
+.sc-wrap { display: flex; flex-direction: column; gap: 8px; }
+.sc-plot { position: relative; }
+
+.sc-toolbar { display: flex; align-items: center; gap: 12px; padding-left: 52px; }
+.sc-toolbar > .small { min-width: 0; }
+.sc-units { display: flex; gap: 2px; padding: 3px; margin-left: auto; flex-shrink: 0; background: var(--rail); border-radius: 9px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent); }
+.sc-units button {
+  background: none; border: none; border-radius: 7px;
+  color: var(--ink-3); cursor: pointer;
+  font-family: var(--font-body); font-size: 12px; font-weight: 630;
+  padding: 3px 10px;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.sc-units button:hover { color: var(--ink-2); }
+.sc-units button.on { color: var(--ink); background: var(--raise); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent), 0 1px 2px #0003; }
+
+/* markers are links to the hand, so they have to look like targets */
+.sc-mark {
+  stroke: var(--surface-solid);
+  stroke-width: 1.5;
+  cursor: pointer;
+  transition: r 0.12s;
+}
+.sc-mark.won { fill: var(--pos); }
+.sc-mark.lost { fill: var(--neg); }
+.sc-mark.flagged { stroke: var(--warn); stroke-width: 2.5; }
+.sc-mark:hover { stroke: var(--gold-bright); }
+.sc-allin { fill: none; stroke: var(--ink-3); stroke-width: 1; pointer-events: none; }
+
+.sc-tip { white-space: nowrap; }
+.sc-tip .t.pos { color: var(--pos); }
+.sc-tip .t.neg { color: var(--neg); }
+
+.sc-legend {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px;
+  padding-left: 52px; /* line up with the plot area, not the axis labels */
+}
+.sc-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sc-key {
+  width: 8px; height: 8px; border-radius: 50%;
+  display: inline-block; flex-shrink: 0;
+}
+.sc-key.won { background: var(--pos); }
+.sc-key.lost { background: var(--neg); }
+.sc-key.ring { background: none; border: 1px solid var(--ink-3); width: 10px; height: 10px; }
+.sc-key.flagged { background: none; border: 2px solid var(--warn); }
+.sc-peak { margin-left: auto; font-family: var(--font-mono); }
+
+@container (max-width: 700px) {
+  .sc-legend { padding-left: 0; }
+  .sc-peak { margin-left: 0; }
+}

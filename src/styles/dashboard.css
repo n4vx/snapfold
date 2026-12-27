@@ -1,0 +1,78 @@
+/* Dashboard — the ledger. All classes prefixed db-. */
+
+.db { display: flex; flex-direction: column; }
+
+/* ——— the hero ——— */
+/* One number, one line, and the only place on this screen where the felt is
+   allowed to show. The page used to open on five equally loud red tiles, which
+   is the same as opening on none. */
+/* The felt shows through here and nowhere else on this page. Painted as the
+   section's own background rather than a pseudo-element behind it — a child at
+   z-index -1 lands behind the body's background, which is to say nowhere. */
+.db-hero {
+  position: relative;
+  padding-bottom: 30px;
+  background: radial-gradient(720px 460px at 6% 55%, color-mix(in srgb, var(--bg-glow) 90%, transparent), transparent 66%);
+}
+.db-hero .hero-fig { margin-bottom: 12px; }
+
+.db-hero-meta {
+  display: flex; flex-wrap: wrap; gap: 4px 26px;
+  color: var(--ink-3); font-size: var(--t-small);
+}
+.db-hero-meta b {
+  font-family: var(--font-mono); font-weight: 600; font-size: 13px;
+}
+
+.db-chart { margin-top: 22px; }
+.db-scopenote { margin-top: 10px; }
+
+/* A sentence, not a caption — it carries the sample size the rest of the
+   section is only meaningful against. */
+.db-lede {
+  font-size: var(--t-small); color: var(--ink-2);
+  max-width: 78ch; margin-bottom: 18px;
+}
+.db-lede b { color: var(--ink); font-family: var(--font-mono); font-weight: 600; }
+
+/* Which pool the bands below are grading. It sits above the lede rather than
+   beside the heading because the sentence under it changes with the choice. */
+.fmt-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.fmt-tabs .btn:disabled { opacity: 0.4; cursor: default; }
+
+/* A stat far enough outside the band to be the reason a leak is flagged. */
+.lr-flag { color: var(--grade-bad); }
+
+/* Two columns that are peers, so neither gets a rule of its own. */
+.db-pair { gap: 16px 44px; }
+.db-pair > .panel { border-top: none; padding-top: 30px; }
+.db-pair { border-top: 1px solid var(--rule); }
+
+.db .luck-headline { margin-bottom: 18px; }
+
+@container (max-width: 950px) {
+  /* stacked, they are no longer peers and want their own rules back */
+  .db-pair { border-top: none; gap: 0; }
+  .db-pair > .panel { border-top: 1px solid var(--rule); }
+  .db-pair > .panel:first-child { border-top: none; }
+}
+
+@container (max-width: 800px) {
+  .db-hero { background: radial-gradient(420px 220px at 0% 95%, color-mix(in srgb, var(--bg-glow) 90%, transparent), transparent 72%); }
+}
+
+/* "What to work on" holds three kinds of thing now, and the dots say which:
+   a focus point he agreed to and is graded on, something his coach asked for
+   that no metric can score, and what the stats flagged on their own. */
+.wo-set { border-bottom: 1px solid var(--rule); margin-bottom: 4px; }
+.wo-set:last-child { border-bottom: none; }
+.wo-set-head {
+  font-size: 10.5px; letter-spacing: 0.07em; text-transform: uppercase;
+  color: var(--ink-3); font-weight: 700; padding-top: 4px;
+}
+.leak.focus .dot { background: var(--gold); box-shadow: 0 0 10px color-mix(in srgb, var(--gold) 40%, transparent); }
+.leak.coach .dot { background: var(--gold); opacity: 0.55; }
+.wo-moved { font-weight: 700; }
+.wo-moved.better { color: var(--grade-good); }
+.wo-moved.worse { color: var(--grade-bad); }
+.wo-moved.flat { color: var(--ink-3); }

@@ -1,0 +1,94 @@
+/* Snapfold — session review. Prefixed sx- to stay out of theme.css's way. */
+
+/* ——— right: the session ——— */
+/* A night and a tournament are the same kind of report at two scales, so this
+   page is built from the same parts as the review: the same title, the same
+   section labels, the same rules. They used to be a gold h2 and gold h4s
+   against the review's plain title and grey labels, which made two readings of
+   one night look like two different apps. */
+.sx-body {
+  padding: 4px 2px; display: flex; flex-direction: column; gap: 26px;
+  /* the report is the whole view now, so its section rule separates nothing */
+  border-top: none;
+}
+.sx-head { border-bottom: 1px solid var(--rule); padding-bottom: 14px; }
+.sx-head h2 {
+  font-family: var(--font-display); font-size: 25px; font-weight: 740;
+  letter-spacing: -0.03em; margin-bottom: 3px;
+}
+.sx-body section > h4 {
+  font-family: var(--font-display); font-size: 19px; font-weight: 710;
+  letter-spacing: -0.025em; color: var(--ink);
+  margin-bottom: 14px;
+}
+.sx-body section > p { margin-top: 7px; line-height: 1.5; }
+.sx-table th, .sx-table td { padding: 5px 8px !important; font-size: 12px; }
+
+/* Each tournament in a night is a report of its own — the row that names one
+   is the way into it. */
+.sx-tlink { color: inherit; text-decoration: none; border-bottom: 1px solid transparent; }
+.sx-tlink:hover { color: var(--gold-bright); border-bottom-color: var(--gold-dim); }
+
+/* The acronym over what it measures, so the column reads without a glossary. */
+.sx-stat { display: block; }
+.sx-stat-meaning {
+  display: block; font-size: 10.5px; line-height: 1.35;
+  color: var(--ink-3); margin-top: 1px;
+}
+.sx-table .hi { color: var(--gold-bright); }
+.sx-total td { border-top: 1px solid var(--border-strong); font-weight: 600; }
+
+/* ——— focus points: the thing he actually came for ——— */
+.sx-focus { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.sx-focus li {
+  padding: 9px 12px; border-radius: 10px; background: var(--panel);
+  border-left: 3px solid var(--border-strong);
+}
+.sx-focus li.better { border-left-color: var(--grade-good); }
+.sx-focus li.worse { border-left-color: var(--grade-bad); }
+.sx-focus li.flat { border-left-color: var(--grade-close); }
+/* Set after the session it is shown against — a baseline, not a grade. */
+.sx-focus li.pre { border-left-style: dashed; opacity: 0.8; }
+.sx-focus-rule { font-size: 13px; color: var(--ink); margin-bottom: 2px; }
+.sx-focus .small b { color: var(--gold-bright); font-family: var(--font-mono); }
+
+.sx-verdicts { font-size: 14px; }
+.sx-verdicts .pos { color: var(--grade-good); }
+.sx-verdicts .neg { color: var(--grade-bad); }
+
+/* ——— worst decisions, each a link into the replayer ——— */
+.sx-costly { list-style: none; display: flex; flex-direction: column; gap: 2px; margin-top: 9px; }
+.sx-costly a {
+  display: flex; align-items: baseline; gap: 10px;
+  padding: 6px 10px; border-radius: 8px; text-decoration: none; color: var(--ink-2);
+  transition: background 0.15s;
+}
+.sx-costly a:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.sx-street {
+  flex: 0 0 52px; font-family: var(--font-mono); font-size: 10.5px;
+  text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3);
+}
+.sx-headline { flex: 1; font-size: 12.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-cost { flex: 0 0 auto; font-family: var(--font-mono); font-size: 11.5px; }
+.sx-cost.ev { color: var(--grade-bad); }
+.sx-cost.chart { color: var(--ink-3); }
+
+/* ——— the coach ——— */
+.sx-review-head { display: flex; align-items: center; gap: 12px; margin-bottom: 9px; }
+.sx-review-head h4 { margin-bottom: 0; }
+.sx-review-btn {
+  margin-left: auto;
+  background: var(--gold); border: 1px solid transparent; border-radius: 9px;
+  color: var(--ink-on-accent); cursor: pointer;
+  font-family: var(--font-body); font-size: 12.5px; font-weight: 620; padding: 6px 14px;
+  transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+}
+.sx-review-btn:hover:not(:disabled) { background: var(--gold-bright); }
+.sx-review-btn:disabled { opacity: 0.55; cursor: default; }
+/* Rendered through lib/mdLite, which also serves the coach terminal — the
+   review is markdown and used to arrive with its asterisks showing. */
+.sx-review {
+  font-size: 14px; line-height: 1.65; color: var(--ink-2);
+  border-left: 3px solid var(--gold); padding: 4px 0 4px 14px;
+}
+.sx-error { color: var(--neg); font-size: 12.5px; }

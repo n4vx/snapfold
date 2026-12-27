@@ -1,0 +1,138 @@
+/* Snapfold — the coach's own size and palette.
+ *
+ * The palettes work by redefining the tokens the coach already draws itself
+ * with, on whatever element carries the attribute. Every rule in coachchat.css
+ * goes through --ink / --surface / --gold rather than naming a colour, so a
+ * theme here is a dozen custom properties and no new selectors at all.
+ *
+ * Scoped on purpose: put the attribute on .cx and only the coach changes; the
+ * popout puts it on <html> as well, because there the window IS the coach. */
+
+/* ——— contrast: same room, lights on ——— */
+[data-cx-theme='contrast'] {
+  /* Derived from the hue like the rest of the palette, only darker ground and
+     brighter ink — so it still follows Settings → Appearance. */
+  --surface: hsl(var(--base) 24% 6%);
+  --surface-solid: hsl(var(--base) 24% 6%);
+  --surface-2: hsl(var(--base) 18% 14%);
+  --panel: hsl(var(--base) 18% 14%);
+  --raise: hsl(var(--base) 16% 22%);
+  --border: hsl(var(--base) 14% 26%);
+  --border-strong: hsl(var(--base) 13% 38%);
+  --ink: #ffffff;
+  --ink-2: hsl(var(--tone) 20% 86%);
+  --ink-3: hsl(var(--tone) 12% 66%);
+  --gold: hsl(var(--tone) 100% 86%);
+  --gold-bright: hsl(var(--tone) 100% 93%);
+  --gold-dim: hsl(var(--tone) 40% 60%);
+}
+
+/* ——— paper: for reading in a lit room ——— */
+/* A light coach next to a dark replayer is not an inconsistency — it is the
+   difference between a page of prose and a poker table. */
+[data-cx-theme='paper'] {
+  color-scheme: light;
+  --surface: hsl(var(--tone) 30% 97%);
+  --surface-solid: hsl(var(--tone) 30% 97%);
+  --surface-2: hsl(var(--tone) 24% 92%);
+  --panel: hsl(var(--tone) 24% 92%);
+  --raise: hsl(var(--tone) 22% 87%);
+  --active: hsl(var(--tone) 50% 90%);
+  --border: hsl(var(--tone) 16% 84%);
+  --border-strong: hsl(var(--tone) 12% 68%);
+  --ink: hsl(var(--tone) 30% 11%);
+  --ink-2: hsl(var(--tone) 12% 28%);
+  --ink-3: hsl(var(--tone) 8% 45%);
+  --ink-on-accent: #ffffff;
+  --gold: hsl(var(--tone) 45% 42%);
+  --gold-bright: hsl(var(--tone) 50% 34%);
+  --gold-dim: hsl(var(--tone) 30% 66%);
+  --money-up: hsl(var(--tone) 45% 42%);
+  --money-down: #a5382f;
+  --pos: var(--money-up);
+  --neg: var(--money-down);
+  --grade-good: #2f7d4d;
+  --grade-close: #9a6b12;
+  --grade-bad: #b23429;
+}
+/* The noise overlay is a dark-room texture; over paper it is dirt. */
+[data-cx-theme='paper'] .cx { background-image: none; }
+
+/* Its own window: the page behind the panel has to move with it, or a light
+   coach sits in a black frame. */
+html[data-cx-theme='paper'] { background: var(--surface); }
+html[data-cx-theme='paper'] body::before { display: none; }
+
+/* ——— the control ——— */
+.cxs { position: relative; display: inline-flex; }
+.cxs-btn {
+  background: none; border: none; cursor: pointer;
+  color: var(--ink-3); font-size: 14px; line-height: 1;
+  padding: 3px 5px; border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+.cxs-btn:hover, .cxs-btn.on { color: var(--gold-bright); background: var(--surface-2); }
+
+.cxs-pop {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 40;
+  width: 250px; padding: 14px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong); border-radius: 12px;
+  box-shadow: 0 18px 50px #000000aa;
+  display: flex; flex-direction: column; gap: 16px;
+  text-align: left;
+}
+
+.cxs-group { display: flex; flex-direction: column; gap: 8px; }
+.cxs-label {
+  font-family: var(--font-display); font-size: 10px; font-weight: 700;
+  letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-3);
+}
+
+.cxs-size { display: flex; align-items: center; gap: 8px; }
+.cxs-size button {
+  flex: 0 0 auto; width: 34px; height: 30px; cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--border-strong);
+  border-radius: 8px; color: var(--ink);
+  font-family: var(--font-display); font-size: 12px; font-weight: 700;
+  transition: border-color 0.15s, color 0.15s;
+}
+.cxs-size button.cxs-big { font-size: 18px; }
+.cxs-size button:hover:not(:disabled) { border-color: var(--gold-dim); color: var(--gold-bright); }
+.cxs-size button:disabled { opacity: 0.35; cursor: default; }
+.cxs-readout {
+  flex: 1; text-align: center;
+  font-family: var(--font-mono); font-size: 13px; color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.cxs-note { font-size: 10.5px; line-height: 1.4; color: var(--ink-3); }
+
+.cxs-themes { display: flex; flex-direction: column; gap: 4px; }
+.cxs-theme {
+  display: grid; grid-template-columns: auto 1fr; gap: 2px 9px;
+  align-items: center; text-align: left; cursor: pointer;
+  background: none; border: 1px solid transparent; border-radius: 9px;
+  padding: 7px 9px; color: var(--ink-2); font-family: var(--font-body);
+  transition: border-color 0.15s, background 0.15s;
+}
+.cxs-theme:hover { background: var(--surface-2); }
+.cxs-theme.on { border-color: var(--gold-dim); background: var(--surface-2); }
+.cxs-theme-name { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.cxs-theme-note { grid-column: 2; font-size: 10.5px; color: var(--ink-3); }
+
+/* A sample of the palette rather than a word for it. */
+.cxs-swatch {
+  grid-row: span 2; width: 22px; height: 22px; border-radius: 6px;
+  border: 1px solid var(--border-strong);
+}
+.cxs-theme.t-noir .cxs-swatch { background: linear-gradient(135deg, hsl(var(--base) 17% 12%) 55%, hsl(var(--tone) 100% 83%) 55%); }
+.cxs-theme.t-contrast .cxs-swatch { background: linear-gradient(135deg, hsl(var(--base) 24% 6%) 55%, #ffffff 55%); }
+.cxs-theme.t-paper .cxs-swatch { background: linear-gradient(135deg, hsl(var(--tone) 30% 97%) 55%, hsl(var(--tone) 45% 42%) 55%); }
+
+.cxs-reset {
+  align-self: flex-start; cursor: pointer;
+  background: none; border: none; padding: 0;
+  color: var(--ink-3); font-family: var(--font-body); font-size: 11.5px;
+  border-bottom: 1px solid transparent;
+}
+.cxs-reset:hover { color: var(--ink); border-bottom-color: var(--border-strong); }

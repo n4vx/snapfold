@@ -1,0 +1,173 @@
+/* Snapfold — the coach's column beside the page (cd-), and the drawer over the
+   right of the page that holds the keyboard shortcuts (dr-). */
+
+.dr { position: fixed; inset: 0; z-index: 111; display: flex; justify-content: flex-end; }
+.dr-scrim {
+  position: absolute; inset: 0;
+  background: #04030a85;
+  animation: dr-fade 0.18s ease both;
+}
+.dr-panel {
+  position: relative; z-index: 1;
+  width: 425px; max-width: calc(100vw - 48px); height: 100%;
+  display: flex; flex-direction: column;
+  padding: 22px 24px 0;
+  background: var(--surface-solid);
+  border-left: 1px solid var(--border);
+  box-shadow: -10px 0 42px #05050d55;
+  animation: dr-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* the coach's own narrow rules read the drawer's width, not the window's */
+  container-type: inline-size;
+}
+@keyframes dr-in { from { transform: translateX(28px); opacity: 0; } }
+@keyframes dr-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dr-scrim, .dr-panel { animation: none; } }
+
+.dr-head {
+  flex: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding-bottom: 18px; margin-bottom: 18px;
+  border-bottom: 1px solid var(--rule);
+}
+.dr-head h2 { font: 700 20px var(--font-display); letter-spacing: -0.55px; color: var(--ink); }
+.dr-x {
+  display: grid; place-items: center; width: 36px; height: 36px;
+  background: none; border: none; border-radius: 10px; cursor: pointer; color: var(--ink-2);
+}
+.dr-x:hover { background: #ffffff10; color: var(--ink); }
+.dr-x:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.dr-panel > .keys { overflow-y: auto; padding-bottom: 24px; }
+
+/* ——— the coach: a column down the right ———
+   The live layout (v1.29) in the Replayer E look: it squeezes the page rather
+   than covering it, so the replayer stays usable beside it. */
+.cd {
+  position: fixed; z-index: 60;
+  top: 0; right: 0; bottom: 0;
+  display: flex; flex-direction: column;
+  background: var(--surface-solid);
+  border-left: 1px solid var(--rule);
+  box-shadow: -14px 0 40px #05050d40;
+  /* the coach's own narrow rules read the column's width, not the window's */
+  container-type: inline-size;
+  animation: cd-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
+}
+@keyframes cd-in { from { transform: translateX(36px); opacity: 0; } }
+/* Slid away: off the edge but still mounted, so the conversation is kept.
+   Hidden once it has finished sliding, so nothing in it can be tabbed into. */
+.cd.collapsed {
+  transform: translateX(100%); visibility: hidden; box-shadow: none;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 0.24s;
+}
+
+/* The squeeze: the page gives up the column's width. Padding on the body, so
+   the centred page centres in what is left. */
+body.coach-side-open { padding-right: var(--coach-side-w, 440px); }
+/* The tucked tab's strip: the page keeps clear of it rather than sit under it. */
+:root { --coach-tab-w: 30px; }
+
+/* ——— hide and close, at the end of the conversation's own header ——— */
+.cd-tool {
+  display: grid; place-items: center; width: 30px; height: 30px; flex: none;
+  background: none; border: none; border-radius: 9px; cursor: pointer; color: var(--ink-3);
+  transition: color 0.15s, background 0.15s;
+}
+.cd-tool:hover { color: var(--ink); background: #ffffff0d; }
+.cd-tool:focus-visible { outline: 2px solid var(--accent-edge); outline-offset: -2px; }
+.cd-tool:first-of-type { margin-left: 2px; }
+
+/* ——— the coach itself ———
+   .cx-embedded fixes a 560px height for the Sessions page; in here the column
+   owns the height, so it has to fill instead. */
+.cd-body { flex: 1 1 auto; min-height: 0; display: flex; }
+.cd-body .cx,
+.cd-body .cx-embedded {
+  /* Not divided by --cx-zoom: a percentage resolves against a containing block
+     already in the zoomed coordinate space. */
+  height: 100%; width: 100%;
+  border: none; border-radius: 0; margin-top: 0;
+  background: var(--surface-solid);
+}
+
+/* Tucked away: a tab in the strip the page keeps clear for it. */
+.cd-handle {
+  position: fixed; z-index: 61; top: 50%; right: 0;
+  transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  width: var(--coach-tab-w); height: 104px; padding: 0;
+  background: var(--panel); color: var(--accent);
+  border: 1px solid var(--border); border-right: none;
+  border-radius: 10px 0 0 10px; cursor: pointer;
+  box-shadow: -6px 0 16px #0003;
+  animation: cd-tab-in 0.22s 0.12s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transition: color 0.15s, background 0.15s;
+}
+@keyframes cd-tab-in { from { transform: translate(100%, -50%); } }
+.cd-handle:hover { color: var(--ink); background: var(--active); }
+.cd-handle:focus-visible { outline: 2px solid var(--accent-edge); outline-offset: 1px; }
+.cd-handle-label {
+  writing-mode: vertical-rl; transform: rotate(180deg);
+  font: 650 10.5px var(--font-body); letter-spacing: 0.12em; text-transform: uppercase;
+}
+
+/* ——— resize: the left edge ——— */
+.cd-edge {
+  position: absolute; left: -4px; top: 0; bottom: 0; width: 8px;
+  z-index: 2; cursor: col-resize; touch-action: none;
+}
+.cd-edge::after {
+  content: ''; position: absolute; left: 3px; top: 0; bottom: 0; width: 2px;
+  background: transparent; transition: background 0.15s;
+}
+.cd-edge:hover::after,
+body.coach-side-resizing .cd-edge::after { background: var(--accent-edge); }
+body.coach-side-resizing { cursor: col-resize; user-select: none; }
+body.coach-side-resizing .cd { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cd, .cd.collapsed, .cd-handle { animation: none; transition: none; }
+}
+
+@media (max-width: 640px) {
+  /* No room for a column: take the bottom of the screen instead, over the
+     page rather than squeezing it to nothing (the live behaviour). */
+  .cd {
+    top: auto; width: 100% !important; height: 70vh;
+    border-left: none; border-top: 1px solid var(--border-strong);
+    border-radius: 16px 16px 0 0;
+  }
+  .cd.collapsed { transform: translateY(100%); }
+  body.coach-side-open { padding-right: 0; }
+  .cd-edge { display: none; }
+  /* Tucked away on a phone: a small pill in the corner, not a strip. */
+  .cd-handle {
+    top: auto; bottom: 14px; right: 14px; transform: none;
+    flex-direction: row; width: auto; height: 38px; padding: 0 14px;
+    border: 1px solid var(--border); border-radius: 999px;
+    animation: none;
+  }
+  .cd-handle-label { writing-mode: horizontal-tb; transform: none; }
+}
+
+/* ——— the empty-account screen's buttons ———
+   Labelled. As a bare ⟳ in --ink-3 it was punctuation someone had left in the
+   corner — nobody could say what it did without pressing it. */
+.refresh-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: none; border: 1px solid var(--border); border-radius: 8px;
+  cursor: pointer; color: var(--ink-3);
+  font-family: var(--font-body); font-size: 12.5px; font-weight: 600;
+  line-height: 1; padding: 6px 11px; white-space: nowrap;
+  transition: color 0.15s, border-color 0.15s;
+}
+.refresh-btn:hover:not(:disabled) { color: var(--gold-bright); border-color: var(--gold-dim); }
+.refresh-btn:disabled { cursor: default; }
+
+/* In the column the header carries hide and close as well, so Pop out goes to
+   its icon (its title still says what it does) and the conversation's name
+   keeps the room. */
+.cd .cx-pop { width: 30px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+.cd .cx-pop::after { content: '↗'; font-size: 14px; line-height: 1; }
+.cd .cx-head-tools { gap: 2px; }
+.cd .cx-follow { margin-right: 4px; }

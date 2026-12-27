@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    /* The serverless functions import server/parser.mjs, which is plain
+       JavaScript. Inferring its types from the source beats hand-writing a .d.ts
+       that would drift from it silently — checkJs stays off, so the .mjs files
+       are read for inference and never type-checked. */
+    "allowJs": true
+  },
+  "include": ["src", "online/functions"]
+}

@@ -1,0 +1,619 @@
+/* Snapfold — card room noir
+ *
+ * Brass, felt and ledger paper. Two rules hold the look together:
+ *
+ *   1. Sections, not boxes. Everything here used to be a bordered card, and on
+ *      the dashboard it was cards inside cards inside a grid — so nothing on
+ *      screen claimed to matter more than anything else. Rules and space
+ *      separate content now; a border has to earn its place.
+ *   2. Colour means one thing at a time. See the two palettes below.
+ */
+:root {
+  /* ——— the hue ———
+     Replayer E (Dec 2026): one hue drives the whole palette. --tone is the
+     hue in degrees, set from Settings → Appearance (components/appearance.ts);
+     --cloth is how saturated the felt is, which the design pulls up as the hue
+     moves away from purple so a blue or mint table does not go grey. Purple,
+     256, is the default. Every colour below is derived, so changing the hue
+     recolours every page at once and moves nothing. */
+  --tone: 256;
+  --cloth: 35%;
+  --base: calc(var(--tone) - 13);
+
+  /* ——— ground ——— */
+  --bg: hsl(var(--base) 24% 8%);
+  --bg-glow: hsl(var(--tone) 26% 13%);
+  --surface: hsl(var(--base) 17% 12% / 0.82);
+  --surface-solid: hsl(var(--base) 17% 12%);
+  --surface-2: hsl(var(--base) 17% 18%);
+  --border: hsl(var(--base) 14% 22%);
+  --border-strong: hsl(var(--base) 13% 30%);
+  /* quieter than --border: for rules that separate rather than contain */
+  --rule: hsl(var(--base) 14% 17%);
+  /* the design's own names, for code ported from it */
+  --rail: hsl(var(--base) 22% 8%);
+  --panel: hsl(var(--base) 16% 19%);
+  --raise: hsl(var(--base) 16% 26%);
+  --active: hsl(var(--tone) 28% 24%);
+  --sel-outline: hsl(var(--tone) 24% 49%);
+  --seat: hsl(var(--base) 18% 19%);
+  --seat-muted: hsl(var(--base) 17% 16%);
+  --seat-edge: hsl(var(--base) 14% 33%);
+  --seat-focus: hsl(var(--tone) 29% 23%);
+  --badge: hsl(var(--base) 17% 24%);
+  --guides: hsl(var(--base) 14% 27%);
+
+  /* ——— ink ——— */
+  --ink: hsl(var(--tone) 44% 97%);
+  --ink-2: hsl(var(--tone) 18% 77%);
+  --ink-3: hsl(var(--tone) 10% 56%);
+  --ink-on-accent: hsl(var(--tone) 40% 15%);
+
+  /* ——— the accent ———
+     Still named --gold, because two hundred rules say --gold and mean "the
+     accent". It is the hue now: light purple by default. */
+  --gold: hsl(var(--tone) 100% 83%);
+  --gold-bright: hsl(var(--tone) 100% 91%);
+  --gold-dim: hsl(var(--tone) 32% 52%);
+  --accent: var(--gold);
+  --accent-edge: hsl(var(--tone) 85% 75%);
+
+  /* ——— felt ——— */
+  --felt: hsl(var(--tone) var(--cloth) 30%);
+  --felt-light: hsl(var(--tone) calc(var(--cloth) - 6%) 42%);
+  --felt-deep: hsl(var(--tone) var(--cloth) 24%);
+  --felt-rim: hsl(var(--tone) 14% 26%);
+
+  /* ——— money: how much you won or lost.
+     Deliberately quiet. Five numbers shouting in alarm red is the same as
+     none of them shouting, and money is the one thing on screen you cannot
+     do anything about. A win takes the accent, as in the design; a loss
+     stays its own colour whatever the hue. ——— */
+  --money-up: var(--gold);
+  --money-down: #e7848d;
+  --pos: var(--money-up);
+  --neg: var(--money-down);
+
+  /* ——— grading: how well you played.
+     The only saturated colours that do not follow the hue, so the eye lands
+     on the thing you can actually fix. Never use these for money. ——— */
+  --grade-good: #5fd39a;
+  --grade-close: #ffd188;
+  --grade-bad: #ff6b60;
+  --warn: var(--grade-close);
+
+  /* ——— cards: a four-colour deck, as in the design ——— */
+  --suit-spade: #121929;
+  --suit-heart: #e43947;
+  --suit-diamond: #1963dc;
+  --suit-club: #098563;
+  --card-face: #ffffff;
+
+  /* ——— type ——— */
+  --font-display: 'Bricolage Grotesque Variable', sans-serif;
+  --font-body: 'Schibsted Grotesk Variable', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+
+  /* A scale with real gaps in it. The app used to live entirely between 11px
+     and 14px with one 26px outlier, which is why nothing read as a headline. */
+  --t-micro: 11px;
+  --t-small: 12.5px;
+  --t-body: 14px;
+  --t-lead: 15.5px;
+  --t-head: 20px;
+  --t-fig: 32px;
+  --t-hero: clamp(40px, 6.5vw, 64px);
+}
+
+/* Two names some stylesheets reach for that the palette above does not define.
+   Kept out of the palette block so that block stays the single list of colours. */
+:root {
+  --line: var(--border);
+  --radius: 10px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* Everything the browser draws for itself — scrollbars, select popups, date
+   pickers, form focus rings — follows this. Without it a `scrollbar-width`
+   anywhere in the app renders the light default over the felt. */
+:root { color-scheme: dark; }
+
+html, body, #root { height: 100%; }
+/* Every narrow-layout rule in the app is an @container query against this,
+   not an @media query against the window. With the coach open as a column the
+   window is still wide but the page is not, and the top bar ran its tabs off
+   the edge while the replayer kept three columns in two-thirds of the room. */
+#root { container-type: inline-size; }
+
+body {
+  background:
+    radial-gradient(1200px 600px at 50% -10%, var(--bg-glow), transparent 70%),
+    var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ——— headings ———
+   Replayer E: Bricolage for anything that names a place or a section, tight
+   and heavy; the interface text stays Schibsted. */
+h1, h2, h3 {
+  font-family: var(--font-display);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+h1 { font-size: 25px; font-weight: 740; }
+h2 { font-size: 20px; font-weight: 710; }
+h3 { font-size: 17px; font-weight: 690; }
+
+::selection { background: var(--active); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--accent-edge); outline-offset: 2px; }
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.22;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  z-index: 1000;
+}
+
+/* ——— shell ——— */
+.shell { max-width: 1560px; margin: 0 auto; padding: 0 24px 60px; }
+
+/* The wordmark still names the app on the loading and first-run screens; the
+   top bar it used to sit in is now the rail (components/NavRail.tsx). */
+.wordmark {
+  font-family: var(--font-display);
+  font-size: 30px; font-weight: 760; letter-spacing: -0.04em;
+  color: var(--ink);
+}
+
+/* ——— sections ——— */
+/* The default is a run of the ledger: a rule above it, air around it, and no
+   box. Space is doing the work that four borders used to do badly. */
+.panel {
+  padding: 30px 2px 6px;
+  border-top: 1px solid var(--rule);
+}
+.panel:first-child { border-top: none; padding-top: 4px; }
+
+/* Where a box still earns its place: columns that sit side by side and would
+   otherwise bleed into each other — the replayer, the coach, an index list. */
+.panel.framed {
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent);
+  transition: border-color 0.2s;
+}
+.panel.framed:hover { border-color: var(--border-strong); }
+
+/* A section names itself the way the replayer's columns do — "Hands",
+   "Your decisions" — in the display face, not as a spaced-out caps label. */
+.panel h3 {
+  font-family: var(--font-display); font-size: 19px; font-weight: 710;
+  letter-spacing: -0.025em; line-height: 1.2;
+  color: var(--ink); margin-bottom: 16px;
+}
+
+/* ——— arriving on a screen ——— */
+/* The whole page used to fade up as one block, which reads as a page loading.
+   Letting the sections land in sequence reads as a page being laid out, and it
+   costs nothing but a delay on each. Five deep, then they all land together —
+   past that a stagger stops being an entrance and becomes a wait. */
+.view-enter { animation: viewIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* Sections stagger; boxes do not. A framed panel is a column of a fixed layout
+   — the replayer, the coach — and those want to be there the moment the screen
+   is, not to slide in one at a time around a poker table. */
+.view-enter > * > .panel:not(.framed),
+.view-enter > * > .grid:not(.rp-layout) {
+  animation: sectionIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.view-enter > * > :nth-child(1) { animation-delay: 0.02s; }
+.view-enter > * > :nth-child(2) { animation-delay: 0.07s; }
+.view-enter > * > :nth-child(3) { animation-delay: 0.12s; }
+.view-enter > * > :nth-child(4) { animation-delay: 0.16s; }
+.view-enter > * > :nth-child(n + 5) { animation-delay: 0.19s; }
+
+@keyframes viewIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sectionIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-enter,
+  .view-enter > * > .panel:not(.framed),
+  .view-enter > * > .grid:not(.rp-layout) { animation: none; }
+}
+
+@media (max-height: 960px) {
+  /* the bar is already at its tight size — only the page footer gives more */
+  .shell { padding-bottom: 24px; }
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--raise); border-radius: 6px;
+  border: 3px solid transparent; background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--gold-dim); background-clip: padding-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+.mono { font-family: var(--font-mono); }
+.pos { color: var(--pos); }
+.neg { color: var(--neg); }
+.muted { color: var(--ink-3); }
+.small { font-size: var(--t-small); }
+
+.grid { display: grid; gap: 16px; }
+/* let grid children shrink below content size so inner .table-scroll can scroll */
+.grid > * { min-width: 0; }
+
+/* Anchors too. Some of these navigate rather than act — Unlock leaves the app to
+   let the browser ask for the password — and a link that does a button's job has
+   to look like the buttons beside it. */
+/* Secondary: the design's step button — a raised panel with a hairline.
+   Primary: its "Ask coach" — the accent itself, dark ink on it. */
+button.btn, a.btn {
+  display: inline-block;
+  background: var(--panel); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 9px;
+  padding: 7px 14px; cursor: pointer; text-decoration: none;
+  font-family: var(--font-body); font-size: 13px; font-weight: 620;
+  letter-spacing: -0.01em;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 5%, transparent);
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+button.btn:hover:not(:disabled), a.btn:hover { background: var(--raise); border-color: var(--border-strong); }
+button.btn:active, a.btn:active { transform: scale(0.96); }
+button.btn.primary, a.btn.primary {
+  background: var(--gold); color: var(--ink-on-accent); border-color: transparent;
+  box-shadow: inset 0 1px 1px #ffffff2e, 0 2px 3px #0003;
+}
+button.btn.primary:hover:not(:disabled), a.btn.primary:hover { background: var(--gold-bright); border-color: transparent; }
+button.btn.on { background: var(--active); border-color: var(--sel-outline); color: var(--gold-bright); }
+button.btn:disabled { opacity: 0.42; cursor: default; }
+
+select, input[type='text'], input[type='number'], input[type='email'], input[type='password'], textarea {
+  background: var(--surface-solid); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 9px;
+  padding: 7px 10px; font-family: var(--font-body); font-size: 13px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+:is(select, input, textarea):focus-visible {
+  outline: none; border-color: var(--sel-outline);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 18%, transparent);
+}
+input[type='range'] { accent-color: var(--gold); }
+
+/* ——— tags ——— */
+.tag {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0;
+  border-radius: 6px; padding: 2px 7px;
+  background: var(--badge); color: var(--ink-2);
+}
+
+table.data { width: 100%; border-collapse: collapse; }
+table.data th {
+  text-align: left; font-family: var(--font-body);
+  font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-3); font-weight: 700; padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+table.data td { padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+table.data tbody tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+table.data tr:last-child td { border-bottom: none; }
+table.data td.num { text-align: right; font-family: var(--font-mono); font-size: 13px; }
+table.data th.num { text-align: right; }
+
+/* ——— figures ——— */
+/* The one number on a screen that is allowed to be loud. */
+.hero-fig {
+  font-family: var(--font-display);
+  font-size: var(--t-hero); font-weight: 760;
+  letter-spacing: -0.04em; line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+.fig {
+  font-family: var(--font-display);
+  font-size: var(--t-fig); font-weight: 740;
+  letter-spacing: -0.035em;
+  line-height: 1.05; font-variant-numeric: tabular-nums;
+}
+
+/* ——— ledger rows ——— */
+/* A label, a figure, and room to compare — the replacement for a grid of
+   bordered tiles that all looked equally important. */
+.ledger { display: flex; flex-direction: column; }
+/* The track is a fixed width, not a fraction of the window. Stretched across a
+   1500px screen the reg band shrank to a smudge and the row stopped reading as
+   a comparison at all. */
+.ledger-row {
+  display: grid;
+  grid-template-columns: 190px 74px 230px 1fr;
+  align-items: center; gap: 8px 20px;
+  padding: 12px 2px;
+  border-top: 1px solid var(--rule);
+}
+.ledger-row:first-child { border-top: none; }
+/* The acronym, and what it actually measures. VPIP and W$SD are tracker
+   vocabulary — printed bare they are four letters you either know or do not. */
+.ledger-row .lr-k { display: flex; flex-direction: column; gap: 2px; }
+.ledger-row .lr-label {
+  font-size: var(--t-micro); letter-spacing: 0.11em; text-transform: uppercase;
+  color: var(--ink-2);
+}
+.ledger-row .lr-meaning {
+  font-size: 10.5px; line-height: 1.35; color: var(--ink-3);
+}
+.ledger-row .lr-v {
+  font-family: var(--font-display); font-size: 19px; font-weight: 710;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums; text-align: right;
+}
+.ledger-row .lr-note {
+  font-size: var(--t-micro); color: var(--ink-3);
+  white-space: nowrap;
+}
+
+/* Where you sit against the reg band. "regs: 22–26" in grey never told anyone
+   whether 39% was a little loose or a lot. */
+.band {
+  position: relative; height: 5px; border-radius: 3px;
+  background: var(--surface-2);
+}
+.band .band-ok {
+  position: absolute; top: 0; bottom: 0;
+  background: var(--gold-dim); opacity: 0.55; border-radius: 3px;
+}
+.band .band-you {
+  position: absolute; top: -4px; width: 2px; height: 13px;
+  background: var(--ink); border-radius: 1px;
+  transform: translateX(-1px);
+}
+.band .band-you.off { background: var(--grade-close); }
+.band .band-you.far { background: var(--grade-bad); }
+
+/* ——— playing cards ——— */
+.pcard {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--card-face);
+  border-radius: 5px;
+  border: 1px solid #00000055;
+  box-shadow: 0 2px 6px #00000066;
+  /* Not the mono: its Q is an O with a stub of a tail, and at card size
+     it read as an O. The body face has a Q with a real tail. */
+  font-family: var(--font-body); font-weight: 760;
+  user-select: none; line-height: 1;
+}
+.pcard.sm { width: 26px; height: 36px; font-size: 13px; border-radius: 4px; }
+.pcard.md { width: 38px; height: 53px; font-size: 18px; }
+.pcard.lg { width: 52px; height: 72px; font-size: 24px; }
+.pcard .s { font-size: 0.75em; margin-top: 1px; }
+.pcard.back {
+  background: repeating-linear-gradient(45deg, var(--felt), var(--felt) 3px, var(--felt-deep) 3px, var(--felt-deep) 6px);
+  border-color: var(--felt-rim);
+}
+.pcard.dim { opacity: 0.3; filter: grayscale(0.8); }
+
+/* ——— poker table ——— */
+.table-wrap { position: relative; width: 100%; aspect-ratio: 1.75; min-height: 380px; }
+.felt {
+  position: absolute; inset: 6% 3%;
+  border-radius: 50% / 46%;
+  background:
+    radial-gradient(ellipse at 50% 38%, var(--felt-light), var(--felt) 68%, var(--felt-deep) 100%);
+  border: 10px solid var(--felt-rim);
+  box-shadow:
+    inset 0 0 60px #00000088,
+    0 10px 40px #000000aa,
+    inset 0 0 0 2px var(--gold-dim);
+}
+.felt::after {
+  content: 'SNAPFOLD';
+  position: absolute; left: 50%; top: 66%; transform: translateX(-50%);
+  font-family: var(--font-display); font-weight: 800; letter-spacing: 0.28em;
+  color: color-mix(in srgb, var(--ink) 6%, transparent); font-size: 20px;
+}
+.board-cards {
+  position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%);
+  display: flex; gap: 7px; z-index: 2;
+}
+.pot-disp {
+  position: absolute; left: 50%; top: 57%; transform: translateX(-50%);
+  font-family: var(--font-mono); font-size: 14px; color: var(--gold-bright);
+  background: #00000055; padding: 3px 14px; border-radius: 20px;
+  z-index: 2; white-space: nowrap;
+}
+.seat {
+  position: absolute; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  z-index: 3; width: 130px;
+}
+.seat .cards { display: flex; gap: 3px; height: 38px; }
+.seat .plate {
+  background: color-mix(in srgb, var(--surface-solid) 60%, transparent); border: 1px solid var(--border-strong);
+  border-radius: 10px; padding: 4px 12px; text-align: center; min-width: 104px;
+  backdrop-filter: blur(3px);
+}
+.seat .plate .nm { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+.seat .plate .st { font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); }
+.seat.hero .plate { border-color: var(--gold); box-shadow: 0 0 14px color-mix(in srgb, var(--gold) 20%, transparent); }
+.seat.folded { opacity: 0.35; }
+.seat.acting .plate { border-color: var(--gold-bright); background: color-mix(in srgb, var(--gold) 13%, transparent); }
+.seat .posbadge {
+  position: absolute; top: -8px; right: 2px;
+  font-size: 9px; font-weight: 700; letter-spacing: 0.05em;
+  background: var(--surface-2); border: 1px solid var(--border-strong);
+  color: var(--ink-2); border-radius: 6px; padding: 1px 5px;
+}
+.seat .allin-badge { font-size: 9px; font-weight: 800; color: var(--grade-bad); letter-spacing: 0.1em; }
+.bet-chip {
+  position: absolute; transform: translate(-50%, -50%); z-index: 2;
+  font-family: var(--font-mono); font-size: 11.5px; color: var(--ink);
+  background: #00000070; border: 1px solid var(--gold-dim);
+  padding: 1px 9px; border-radius: 12px; white-space: nowrap;
+}
+.dealer-btn {
+  position: absolute; transform: translate(-50%, -50%); z-index: 4;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--card-face); color: var(--suit-spade);
+  font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 5px #00000088;
+}
+
+/* ——— replayer layout ——— */
+.replayer { display: grid; grid-template-columns: 290px 1fr 320px; gap: 18px; align-items: start; }
+.hand-list { max-height: 78vh; overflow-y: auto; }
+.hand-list .session-head {
+  font-family: var(--font-display); font-size: 12px; font-weight: 700;
+  color: var(--gold); padding: 12px 8px 5px; letter-spacing: 0.04em;
+  position: sticky; top: 0; background: var(--surface-solid);
+}
+.hand-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; border-radius: 8px; cursor: pointer;
+  border: 1px solid transparent;
+  /* rows are anchors where they navigate — inherit rather than turn link-blue */
+  color: inherit; text-decoration: none;
+}
+.hand-row:hover { background: var(--surface-2); }
+.hand-row.sel { border-color: var(--gold-dim); background: var(--surface-2); }
+.hand-row .res {
+  margin-left: auto; font-family: var(--font-mono); font-size: 11.5px;
+  display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2;
+}
+/* bb is the headline — the number that means the same thing at every level.
+   Chips keep the win/loss colour but sit back. */
+.hand-row .res .res-bb { font-size: 12px; font-weight: 700; }
+.hand-row .res .res-chips { font-size: 9.5px; font-weight: 400; opacity: 0.62; }
+
+.replay-controls { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.replay-controls .spacer { flex: 1; }
+.action-line {
+  margin-top: 10px; font-family: var(--font-mono); font-size: 13px;
+  color: var(--gold-bright); min-height: 20px;
+}
+
+.advice { border-left: 3px solid var(--gold); padding-left: 12px; margin-top: 10px; }
+.advice.fold { border-color: var(--grade-bad); }
+.advice.push, .advice.raise { border-color: var(--grade-good); }
+.advice.call, .advice.check { border-color: var(--grade-close); }
+.advice .head { font-weight: 700; font-size: 14px; }
+.advice .d { color: var(--ink-2); font-size: 12.5px; margin-top: 4px; }
+
+/* ——— range grid ——— */
+.rgrid { display: grid; grid-template-columns: repeat(13, 1fr); gap: 2px; max-width: 640px; }
+.rgrid .cell {
+  aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono); font-size: 10.5px; font-weight: 600;
+  border-radius: 4px; background: var(--surface-2); color: var(--ink-3);
+  border: 1px solid color-mix(in srgb, var(--ink) 3%, transparent);
+}
+.rgrid .cell.in { background: var(--gold); color: var(--ink-on-accent); }
+.rgrid .cell.alt { background: var(--grade-bad); color: var(--ink-on-accent); }
+.rgrid .cell.pair:not(.in):not(.alt) { background: var(--panel); }
+
+/* ——— calculator ——— */
+.card-picker { display: grid; grid-template-columns: repeat(13, 1fr); gap: 3px; }
+.card-picker button {
+  font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+  padding: 4px 0; border-radius: 5px; cursor: pointer;
+  background: var(--card-face); border: 1px solid #00000044;
+}
+.card-picker button.used { opacity: 0.15; pointer-events: none; }
+.slot {
+  width: 44px; height: 61px; border-radius: 6px;
+  border: 2px dashed var(--border-strong); display: inline-flex;
+  align-items: center; justify-content: center; cursor: pointer;
+  color: var(--ink-3); font-size: 11px;
+}
+.slot.active { border-color: var(--gold); color: var(--gold); }
+.slot.filled { border-style: solid; padding: 0; border: none; }
+
+.eq-big {
+  font-family: var(--font-display); font-size: 54px; font-weight: 800;
+  color: var(--gold-bright); font-variant-numeric: tabular-nums; line-height: 1.1;
+}
+
+/* ——— chart ——— */
+.chart-tip {
+  position: absolute; pointer-events: none; z-index: 5;
+  background: var(--panel); border: 1px solid var(--border-strong);
+  border-radius: 9px; padding: 6px 10px; font-size: 12px; white-space: nowrap;
+  box-shadow: 0 6px 18px #0006;
+  transform: translate(-50%, calc(-100% - 10px));
+}
+.chart-tip .t { color: var(--ink-3); font-size: 11px; }
+.chart-tip .v { font-family: var(--font-mono); font-weight: 600; }
+
+/* ——— leaks ——— */
+/* The most useful thing on the dashboard, so it reads as prose you can act on
+   rather than as a bullet list. */
+.leak { display: flex; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--rule); }
+.leak:last-child { border-bottom: none; }
+.leak .dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 8px; flex-shrink: 0; }
+.leak.bad .dot { background: var(--grade-bad); box-shadow: 0 0 10px color-mix(in srgb, var(--grade-bad) 40%, transparent); }
+.leak.warn .dot { background: var(--grade-close); box-shadow: 0 0 10px color-mix(in srgb, var(--grade-close) 33%, transparent); }
+.leak.info .dot { background: var(--ink-3); }
+.leak .lt { font-weight: 680; font-size: var(--t-lead); letter-spacing: -0.02em; }
+.leak .ld { color: var(--ink-2); font-size: 13px; margin-top: 3px; max-width: 62ch; }
+
+.loading-screen {
+  height: 80vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 14px; color: var(--ink-3);
+}
+.loading-screen .wordmark { font-size: 44px; }
+
+/* Nothing to show yet, said properly: one clear line, then what to do about it.
+   These are the first screens anyone else would ever see. */
+.loading-screen.setup { gap: 10px; text-align: center; padding: 0 24px; }
+.loading-screen.setup .wordmark { margin-bottom: 10px; }
+.loading-screen.setup .setup-lede {
+  font-family: var(--font-display); font-size: var(--t-head);
+  font-weight: 740; color: var(--ink); letter-spacing: -0.03em;
+}
+.loading-screen.setup p { max-width: 56ch; }
+.loading-screen.setup .setup-path {
+  color: var(--gold-bright); background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 14px; margin: 4px 0 8px;
+  overflow-wrap: anywhere;
+}
+.loading-screen.setup .btn { margin-top: 10px; }
+
+/* ——— responsive layout helpers ——— */
+.grid.cols-2 { grid-template-columns: 1fr 1fr; align-items: start; }
+.grid.side-340 { grid-template-columns: 1fr 340px; align-items: start; }
+.table-scroll { overflow-x: auto; }
+.table-scroll > table.data { min-width: 540px; }
+
+@container (max-width: 950px) {
+  .grid.cols-2, .grid.side-340 { grid-template-columns: 1fr; }
+}
+@container (max-width: 800px) {
+  .shell { padding: 0 12px 40px; }
+  .wordmark { font-size: 24px; }
+  .panel { padding-top: 22px; }
+  .panel.framed { padding: 14px; }
+  .ledger-row { grid-template-columns: 150px minmax(56px, auto) 1fr; }
+  .ledger-row .lr-note { grid-column: 2 / -1; text-align: left; }
+}
+
+@container (max-width: 1100px) {
+  .replayer { grid-template-columns: 1fr; }
+  .hand-list { max-height: 300px; }
+}
