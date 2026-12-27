@@ -21,6 +21,9 @@ jobs:
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: mac/build/Snapfold.dmg
-      - run: gh release create "$GITHUB_REF_NAME" mac/build/Snapfold.dmg --title "Snapfold for Mac $(cat mac/VERSION)" --notes "How to install, and what it reads: https://github.com/n4vx/snapfold/tree/main/mac"
+      - run: |
+          gh release create "$GITHUB_REF_NAME" mac/build/Snapfold.dmg \
+            --title "Snapfold for Mac $(cat mac/VERSION)" \
+            --notes "How to install, and what it reads: https://github.com/n4vx/snapfold/tree/main/mac"
         env:
           GH_TOKEN: ${{ github.token }}
