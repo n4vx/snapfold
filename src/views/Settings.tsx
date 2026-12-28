@@ -16,6 +16,7 @@ import { SOURCE_URL } from '../lib/sourceUrl'
 import MiniTable from '../components/MiniTable'
 import { dictationSupported } from '../components/useDictation'
 import Shortcuts from '../components/Shortcuts'
+import Guide from '../components/Guide'
 import { applyHue, applyReduceMotion, HUE_PRESETS, saveHome, savedHome, savedHue, savedReduceMotion, type HomeTab, saveDictation, savedDictation, type DictationChoice } from '../components/appearance'
 import '../styles/account.css'
 
@@ -36,6 +37,7 @@ export default function Settings({ onOpenHands, history }: { onOpenHands: () => 
   const acct = useAccount()
   const [changing, setChanging] = useState(false)
   const [bugOpen, setBugOpen] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [uploaded, setUploaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -276,6 +278,9 @@ export default function Settings({ onOpenHands, history }: { onOpenHands: () => 
             <Upload key={history?.site} onOpen={onOpenHands} onSent={() => setUploaded(true)} site={history?.site} />
           </section>
         </div>
+        <p className="st-note">
+          Not sure where to start? <button type="button" className="st-link" onClick={() => setGuideOpen(true)}>How Snapfold works</button>
+        </p>
         {acct.status === 'ready' && (
           <p className="st-note">
             Something broken? <button type="button" className="st-link" onClick={() => setBugOpen(true)}>Report a bug</button>
@@ -287,6 +292,7 @@ export default function Settings({ onOpenHands, history }: { onOpenHands: () => 
           </p>
         )}
       </div>
+      {guideOpen && <Guide last="Done" onClose={() => setGuideOpen(false)} />}
       {bugOpen && <ReportBug hand={null} onClose={() => setBugOpen(false)} />}
     </div>
   )

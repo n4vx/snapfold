@@ -8,6 +8,7 @@ import { fetchHistory, LockedError, useAnalysisStatus } from './lib/api'
 import Front from './views/Front'
 import Upload from './components/Upload'
 import Settings from './views/Settings'
+import Guide, { guideSeen } from './components/Guide'
 import ReportBug from './components/ReportBug'
 import { loadAccount, resetAccount } from './lib/account'
 import { useAccount } from './lib/useAccount'
@@ -68,6 +69,8 @@ export default function App() {
   const [logoutFailed, setLogoutFailed] = useState(false)
   const acct = useAccount()
   const [settings, setSettings] = useState(() => isSettings())
+  /** The new-user guide, on the screen before there are any hands. Settings opens its own. */
+  const [guide, setGuide] = useState(() => !guideSeen())
   const [tab, setTab] = useState<Tab>(initial.tab)
   const [focus, setFocus] = useState<{ id: string; step: number; n: number } | null>(
     initial.tab === 'replayer' && initial.item
@@ -849,6 +852,7 @@ export default function App() {
           <Settings onOpenHands={openHands} />
         ) : (
           <>
+        {guide && <Guide last="Send my hands" onClose={() => setGuide(false)} />}
         <p className="setup-lede">Upload your first hands</p>
         <Upload
           onOpen={() => {
