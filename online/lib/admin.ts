@@ -26,12 +26,15 @@ import {
   readOverview,
   saveAccessRequest,
   type AccessRequest,
+  type AccountRow,
   type MonthUse,
   setBugDone,
 } from './adminStore'
-import { FREE, solveCostUsd } from './aiCost'
+import { DATABASE_USD_PER_GB_MONTH, FREE, gradeCostUsd, solveCostUsd } from './aiCost'
+import { friendMaxBytes } from './limits'
 import { sendAccessRequested, sendWelcome } from './email'
-import { createUser, normaliseEmail } from './store'
+import { createUser, normaliseEmail, type DataId } from './store'
+import type { gradeProgress } from './gradeRun'
 
 /**
  * Emails to him about requests in any 24 hours. The requests themselves have no
@@ -62,7 +65,36 @@ export async function requestAccess(body: Record<string, unknown>): Promise<[num
   return [200, { ok: true }]
 }
 
-const withCost = (m: MonthUse) => ({ ...m, solveUsd: solveCostUsd(m.solves, m.solveMs) })
+const withCost = (m: MonthUse) => ({ ...m, solveUsd: solveCostUsd(m.solves, m.solveMs), gradeUsd: gradeCostUsd(m.gradeMs) })
+
+type Progress = Awaited<ReturnType<typeof gradeProgress>>
+
+/** Each one reads an account's list of files, so a page of accounts is not all of them. */
+const PROGRESS_FOR = 40
+
+/**
+ * How far grading is, for the accounts used most recently. Null when it was not
+ * asked or could not be read: the page says so rather than showing zero.
+ */
+async function progressOf(accounts: AccountRow[]): Promise<Map<string, Progress>> {
+  const out = new Map<string, Progress>()
+  // Loaded only here: it brings the grading engine, and logging in should not wait for that.
+  const { gradeProgress } = await import('./gradeRun')
+  const asked = accounts
+    .filter(a => !a.owner && a.hands > 0)
+    .sort((a, b) => (b.lastActiveAt ?? '').localeCompare(a.lastActiveAt ?? ''))
+    .slice(0, PROGRESS_FOR)
+  await Promise.all(
+    asked.map(async a => {
+      try {
+        out.set(a.dataId, await gradeProgress(a.dataId as DataId))
+      } catch (err) {
+        console.error(`admin: grading progress not read for ${a.dataId}`, err)
+      }
+    })
+  )
+  return out
+}
 
 /** Send "you're in". The account exists already, so a failed email is reported as only that. */
 async function invite(r: AccessRequest): Promise<object> {
@@ -89,9 +121,17 @@ export async function admin(req: any, res: any, body: Record<string, unknown> | 
       countWaiting(),
       listBugReports(),
     ])
+    const progress = await progressOf(overview.accounts)
     return res.status(200).json({
       ...overview,
-      accounts: overview.accounts.map(a => ({ ...a, thisMonth: withCost(a.thisMonth), lastMonth: withCost(a.lastMonth) })),
+      accounts: overview.accounts.map(({ dataId, ...a }) => ({
+        ...a,
+        grading: progress.get(dataId) ?? null,
+        maxBytes: a.owner ? null : friendMaxBytes(),
+        thisMonth: withCost(a.thisMonth),
+        lastMonth: withCost(a.lastMonth),
+      })),
+      databaseUsd: (overview.databaseBytes / 1024 ** 3) * DATABASE_USD_PER_GB_MONTH,
       requests,
       waiting,
       bugs,

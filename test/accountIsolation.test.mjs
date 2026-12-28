@@ -305,10 +305,11 @@ function bodyOf(res) {
   return b
 }
 
-async function call(name, { cookie, authorization, method = 'GET', url = '/api/' + name, body } = {}) {
+async function call(name, { cookie, authorization, method = 'GET', url = '/api/' + name, body, agent } = {}) {
   const res = fakeRes()
   const headers = { 'content-type': 'application/json' }
   if (cookie) headers.cookie = `snapfold_session=${cookie}`
+  if (agent) headers['user-agent'] = agent
   if (authorization) headers.authorization = authorization
   await fn[name]({ method, url, headers, body }, res)
   return res
@@ -939,4 +940,13 @@ test('his session is never looked up, however old', async () => {
   const res = await call('data', { cookie: old })
   assert.equal(res.statusCode, 200)
   assert.equal(W.userLookups, 0)
+})
+
+test('an upload remembers whether the Mac app or the website sent it', async () => {
+  const W = world()
+  for (const [agent, via] of [['Snapfold-Mac/1.0', 'app'], ['Mozilla/5.0', 'site']]) {
+    const res = await call('import', { cookie: FRIEND, method: 'POST', agent, body: { files: { [`pal/20261001_${via}.txt`]: handFile(via.toUpperCase()) } } })
+    assert.equal(res.statusCode, 200)
+    assert.equal(W.db.u5.payloads['history.json.gz'].meta.via, via)
+  }
 })

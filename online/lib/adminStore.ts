@@ -274,6 +274,14 @@ export interface AccountRow {
   lastActiveAt: string | null
   hands: number
   storedBytes: number
+  /** Whether they have ever logged in. The account exists from the moment they are approved. */
+  loggedIn: boolean
+  /** The last upload that added something. `via` is null for the owner's sync script and for uploads before it was recorded. */
+  lastUpload: { at: string; via: 'app' | 'site' | null } | null
+  /** Hands in the grades the site shows. */
+  gradedHands: number
+  /** How storage and grades are kept apart. Not sent to the page. */
+  dataId: string
   ownKey: boolean
   thisMonth: MonthUse
   lastMonth: MonthUse
@@ -298,7 +306,11 @@ export async function readOverview(): Promise<Overview> {
   const [users, hands, files, active, coach, solves, grades, size, since] = await Promise.all([
     q(`select u.email, u.data_id, u.is_owner, u.created_at, u.last_seen_at, k.data_id is not null as own_key
        from users u left join ai_keys k on k.data_id = u.data_id order by u.is_owner desc, u.created_at desc`),
-    q(`select user_id, (meta->>'hands')::int as hands from payloads where name = 'data.json.gz'`),
+    q(`select user_id, max((meta->>'hands')::int) filter (where name = 'data.json.gz') as hands,
+              max((meta->>'hands')::int) filter (where name = 'analysis.json.gz') as graded,
+              max(updated_at) filter (where name = 'history.json.gz') as uploaded_at,
+              max(meta->>'via') filter (where name = 'history.json.gz') as via
+       from payloads where name in ('data.json.gz', 'analysis.json.gz', 'history.json.gz') group by 1`),
     q(`select user_id, sum(bytes) as bytes from history_files group by 1`),
     // His own session is not re-checked daily, so "last active" is also read
     // from what an account leaves behind: an upload, a coach note, a solve.
@@ -336,14 +348,19 @@ export async function readOverview(): Promise<Overview> {
   }
   return {
     accounts: users.map(u => {
+      const h = by(hands, u.data_id)
       const seen = [iso(u.last_seen_at), iso(by(active, u.data_id)?.at)].filter((x): x is string => !!x).sort()
       return {
         email: u.email,
         owner: !!u.is_owner,
         joinedAt: iso(u.created_at)!,
         lastActiveAt: seen.at(-1) ?? null,
-        hands: num(by(hands, u.data_id)?.hands),
+        hands: num(h?.hands),
         storedBytes: num(by(files, u.data_id)?.bytes),
+        loggedIn: !!u.last_seen_at,
+        lastUpload: h?.uploaded_at ? { at: iso(h.uploaded_at)!, via: h.via === 'app' || h.via === 'site' ? h.via : null } : null,
+        gradedHands: num(h?.graded),
+        dataId: u.data_id,
         ownKey: !!u.own_key,
         thisMonth: month(u.data_id, 0),
         lastMonth: month(u.data_id, 1),

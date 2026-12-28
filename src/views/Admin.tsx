@@ -3,20 +3,29 @@
 // Everything here comes from /api/admin (online/lib/admin.ts), which answers
 // the owner's account and refuses every other. This page holds nothing of its
 // own: logged out it is a login form, logged in as anyone else it says so.
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import LoginForm from '../components/LoginForm'
 import type { AccessRequest, BugReport, AccountRow, MonthUse, Overview } from '../../online/lib/adminStore'
 import '../styles/admin.css'
 
-type Month = MonthUse & { solveUsd: number }
-type Account = Omit<AccountRow, 'thisMonth' | 'lastMonth'> & { thisMonth: Month; lastMonth: Month }
+type Month = MonthUse & { solveUsd: number; gradeUsd: number }
+type Account = Omit<AccountRow, 'thisMonth' | 'lastMonth' | 'dataId'> & {
+  thisMonth: Month
+  lastMonth: Month
+  /** Null for the owner, for a user without hands, and when it was not read. */
+  grading: { handsTotal: number; handsDone: number; handsFailed: number; handsRemaining: number } | null
+  /** Null means no limit. */
+  maxBytes: number | null
+}
 interface Data extends Omit<Overview, 'accounts'> {
   accounts: Account[]
   requests: AccessRequest[]
   /** Everyone waiting; `requests` holds only the newest. */
   waiting: number
   bugs: BugReport[]
-  free: { databaseBytes: number; solverUsdPerMonth: number }
+  /** What the database's storage costs a month at its size today. */
+  databaseUsd: number
+  free: { solverUsdPerMonth: number }
 }
 
 type State =
@@ -29,7 +38,7 @@ type State =
 const usd = (n: number) => (n > 0 && n < 0.01 ? 'under $0.01' : `$${n.toFixed(2)}`)
 const count = (n: number) => n.toLocaleString('en-GB')
 const minutes = (ms: number) => (ms === 0 ? '0 min' : ms < 60_000 ? 'under 1 min' : `${count(Math.round(ms / 60_000))} min`)
-const mb = (bytes: number) => `${(bytes / 1024 ** 2).toFixed(bytes < 10 * 1024 ** 2 ? 1 : 0)} MB`
+const mb = (bytes: number) => `${(bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0).replace(/\.0$/, '')} MB`
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
 const add = (accounts: Account[], when: 'thisMonth' | 'lastMonth', key: keyof Month) =>
@@ -66,21 +75,21 @@ export default function Admin() {
   }
 
   return (
-    <div className="ad">
-      <header className="ad-top">
+    <div className="own">
+      <header className="own-top">
         <h1>Snapfold admin</h1>
         {(state.status === 'ready' || state.status === 'refused') && (
-          <div className="ad-top-links">
+          <div className="own-top-links">
             <a href={`${location.protocol}//${location.host.replace(/^admin\./, '')}/`}>Open the app</a>
             <button type="button" onClick={() => void logOut()}>Log out</button>
           </div>
         )}
       </header>
-      {state.status === 'loading' && <p className="ad-quiet">Loading…</p>}
+      {state.status === 'loading' && <p className="own-quiet">Loading…</p>}
       {state.status === 'out' && <LoginForm signup={false} onIn={() => void load()} />}
       {state.status === 'refused' && <p>This page is only for the owner of Snapfold. You are logged in with another account.</p>}
       {state.status === 'error' && (
-        <div className="ad-error">
+        <div className="own-error">
           <p>{state.message}</p>
           <button className="btn" onClick={() => void load()}>Try again</button>
         </div>
@@ -88,9 +97,9 @@ export default function Admin() {
       {state.status === 'ready' && (
         <>
           <Requests requests={state.data.requests} total={state.data.waiting} reload={load} />
+          <Users accounts={state.data.accounts} />
           <Bugs bugs={state.data.bugs} reload={load} />
           <Costs data={state.data} />
-          <People accounts={state.data.accounts} />
         </>
       )}
     </div>
@@ -128,20 +137,20 @@ function Requests({ requests, total, reload }: { requests: AccessRequest[]; tota
   return (
     <section>
       <h2>Access requests</h2>
-      {message && <p className={message.bad ? 'ad-msg bad' : 'ad-msg'} role="status">{message.text}</p>}
-      {waiting.length === 0 && <p className="ad-quiet">Nobody is waiting.</p>}
+      {message && <p className={message.bad ? 'own-msg bad' : 'own-msg'} role="status">{message.text}</p>}
+      {waiting.length === 0 && <p className="own-quiet">Nobody is waiting.</p>}
       {total > waiting.length && (
-        <p className="ad-quiet">{total} people are waiting. The newest {waiting.length} are shown.</p>
+        <p className="own-quiet">{total} people are waiting. The newest {waiting.length} are shown.</p>
       )}
-      <ul className="ad-reqs">
+      <ul className="own-reqs">
         {waiting.map(r => (
           <li key={r.id}>
-            <div className="ad-req-who">
+            <div className="own-req-who">
               <strong>{r.email}</strong>
-              <span className="ad-quiet">{day(r.createdAt)}</span>
+              <span className="own-quiet">{day(r.createdAt)}</span>
               {r.note && <p>{r.note}</p>}
             </div>
-            <div className="ad-req-do">
+            <div className="own-req-do">
               <button className="btn primary" disabled={busy !== null} onClick={() => void act(r, 'approve')}>
                 {busy === r.id ? 'Saving…' : 'Approve'}
               </button>
@@ -151,19 +160,19 @@ function Requests({ requests, total, reload }: { requests: AccessRequest[]; tota
         ))}
       </ul>
       {decided.length > 0 && (
-        <details className="ad-decided">
+        <details className="own-decided">
           <summary>Already answered ({decided.length})</summary>
-          <ul className="ad-reqs">
+          <ul className="own-reqs">
             {decided.map(r => (
               <li key={r.id}>
-                <div className="ad-req-who">
+                <div className="own-req-who">
                   <strong>{r.email}</strong>
-                  <span className="ad-quiet">
+                  <span className="own-quiet">
                     {r.status === 'approved' ? 'Approved' : 'Declined'} {r.decidedAt && day(r.decidedAt)}
                     {r.status === 'approved' && !r.invitedAt && ', email not sent'}
                   </span>
                 </div>
-                <div className="ad-req-do">
+                <div className="own-req-do">
                   {r.status === 'approved' ? (
                     <button className="btn" disabled={busy !== null} onClick={() => void act(r, 'resend')}>Send the email again</button>
                   ) : (
@@ -206,13 +215,13 @@ function Bugs({ bugs, reload }: { bugs: BugReport[]; reload: () => Promise<void>
 
   const row = (b: BugReport) => (
     <li key={b.id}>
-      <div className="ad-req-who">
+      <div className="own-req-who">
         <strong>{b.email ?? 'Unknown'}</strong>
-        <span className="ad-quiet">{day(b.createdAt)}</span>
-        <p className="ad-bug-text">{b.text}</p>
-        <p className="ad-quiet">{[b.hand, b.page, b.version && `v${b.version}`, b.browser].filter(Boolean).join(' · ')}</p>
+        <span className="own-quiet">{day(b.createdAt)}</span>
+        <p className="own-bug-text">{b.text}</p>
+        <p className="own-quiet">{[b.hand, b.page, b.version && `v${b.version}`, b.browser].filter(Boolean).join(' · ')}</p>
       </div>
-      <div className="ad-req-do">
+      <div className="own-req-do">
         <button className="btn" disabled={busy !== null} onClick={() => void mark(b, b.doneAt ? 'bug-open' : 'bug-done')}>
           {busy === b.id ? 'Saving…' : b.doneAt ? 'Open again' : 'Mark as done'}
         </button>
@@ -223,13 +232,13 @@ function Bugs({ bugs, reload }: { bugs: BugReport[]; reload: () => Promise<void>
   return (
     <section>
       <h2>Bug reports</h2>
-      {error && <p className="ad-msg bad" role="status">{error}</p>}
-      {open.length === 0 && <p className="ad-quiet">No open reports.</p>}
-      <ul className="ad-reqs">{open.map(row)}</ul>
+      {error && <p className="own-msg bad" role="status">{error}</p>}
+      {open.length === 0 && <p className="own-quiet">No open reports.</p>}
+      <ul className="own-reqs">{open.map(row)}</ul>
       {done.length > 0 && (
-        <details className="ad-decided">
+        <details className="own-decided">
           <summary>Done ({done.length})</summary>
-          <ul className="ad-reqs">{done.map(row)}</ul>
+          <ul className="own-reqs">{done.map(row)}</ul>
         </details>
       )}
     </section>
@@ -243,14 +252,14 @@ function Costs({ data }: { data: Data }) {
   const unpriced = sum('coachUnpriced')
   const solver = sum('solveUsd')
   const grading = sum('gradeMs')
-  const full = data.databaseBytes / free.databaseBytes
+  const gradingUsd = sum('gradeUsd')
   // An answer on a model with no known price is said, not counted as free.
   const coachCell = (i: 0 | 1) => (unpriced[i] ? `${usd(coach[i])} + ${count(unpriced[i])} unpriced` : usd(coach[i]))
 
   return (
     <section>
       <h2>What it costs you</h2>
-      <div className="ad-scroll">
+      <div className="own-wide">
         <table className="data">
           <thead>
             <tr><th>Estimated</th><th className="num">This month</th><th className="num">Last month</th><th>Real bill</th></tr>
@@ -274,20 +283,19 @@ function Costs({ data }: { data: Data }) {
               <td><a href="https://modal.com/settings/usage" target="_blank" rel="noreferrer">Modal</a></td>
             </tr>
             <tr>
-              <td>Grading<small>Server time on the free plan, no charge per hand</small></td>
-              <td className="num">{minutes(grading[0])}</td>
-              <td className="num">{minutes(grading[1])}</td>
+              <td>Grading<small>{minutes(grading[0])} of server time this month. Comes out of the $20 your Vercel plan includes</small></td>
+              <td className="num">{usd(gradingUsd[0])}</td>
+              <td className="num">{usd(gradingUsd[1])}</td>
               <td><a href="https://vercel.com/dashboard/usage" target="_blank" rel="noreferrer">Vercel</a></td>
+            </tr>
+            <tr>
+              <td>Database storage<small>{mb(data.databaseBytes)} now. Its running time is billed on top</small></td>
+              <td className="num">{usd(data.databaseUsd)}</td>
+              <td className="num">–</td>
+              <td><a href="https://vercel.com/dashboard/stores" target="_blank" rel="noreferrer">Neon, on Vercel</a></td>
             </tr>
           </tbody>
         </table>
-      </div>
-      <div className="ad-db">
-        <div className="ad-db-k">
-          <span>Database</span>
-          <span>{mb(data.databaseBytes)} of the free {mb(free.databaseBytes)}</span>
-        </div>
-        <div className={full > 0.8 ? 'ad-bar high' : 'ad-bar'}><i style={{ width: `${Math.min(100, full * 100)}%` }} /></div>
       </div>
     </section>
   )
@@ -299,39 +307,118 @@ function monthStart(): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
 }
 
-function People({ accounts }: { accounts: Account[] }) {
+const WEEK_MS = 7 * 86_400_000
+const activeThisWeek = (a: Account) => !!a.lastActiveAt && Date.now() - Date.parse(a.lastActiveAt) < WEEK_MS
+
+/** How far somebody has got, so whoever is stuck stands out. */
+function statusOf(a: Account): 'Invited' | 'Logged in' | 'Uploaded' | 'Active' {
+  if (!a.hands) return a.loggedIn ? 'Logged in' : 'Invited'
+  return activeThisWeek(a) ? 'Active' : 'Uploaded'
+}
+const STATUS_MEANS = {
+  Invited: 'Approved, never logged in',
+  'Logged in': 'Logged in, no hands uploaded yet',
+  Uploaded: 'Has hands, not here in the last 7 days',
+  Active: 'Has hands, here in the last 7 days',
+}
+
+const gradingText = (a: Account): string => {
+  if (!a.hands) return '–'
+  if (a.owner) return `${count(Math.min(a.gradedHands, a.hands))} of ${count(a.hands)}`
+  if (!a.grading) return 'Not checked'
+  return `${count(a.grading.handsDone)} of ${count(a.grading.handsTotal)}`
+}
+const uploadText = (a: Account): string => {
+  if (!a.lastUpload) return 'Never'
+  const how = { app: 'Mac app', site: 'website' }
+  return `${day(a.lastUpload.at)}${a.lastUpload.via ? `, ${how[a.lastUpload.via]}` : a.owner ? ', sync script' : ''}`
+}
+const costOf = (m: Month) => m.coachUsd + m.solveUsd + m.gradeUsd
+
+function Users({ accounts }: { accounts: Account[] }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const sorted = [...accounts].sort((a, b) => (b.lastActiveAt ?? '').localeCompare(a.lastActiveAt ?? ''))
+  const never = accounts.filter(a => !a.loggedIn && !a.lastActiveAt).length
+  const plural = (n: number) => `${count(n)} user${n === 1 ? '' : 's'}`
+
   return (
     <section>
-      <h2>People <span className="ad-quiet">{accounts.length}</span></h2>
-      <div className="ad-scroll">
+      <h2>Users</h2>
+      <p className="own-sum">
+        {plural(accounts.length)}, {count(accounts.filter(activeThisWeek).length)} active this week, {count(never)} never
+        logged in
+      </p>
+      <div className="own-wide">
         <table className="data">
           <thead>
             <tr>
-              <th>Account</th>
+              <th>User</th>
+              <th>Status</th>
               <th>Last active</th>
               <th className="num">Hands</th>
-              <th className="num">Uploads</th>
-              <th className="num">Coach answers</th>
-              <th className="num">Solves</th>
-              <th className="num">Cost to you</th>
+              <th className="num">Graded</th>
+              <th className="num">Cost this month</th>
             </tr>
           </thead>
           <tbody>
-            {accounts.map(a => (
-              <tr key={a.email}>
-                <td>{a.email}<small>{a.owner ? 'You' : `Joined ${day(a.joinedAt)}`}{a.ownKey && ', own AI key'}</small></td>
-                <td>{a.lastActiveAt ? day(a.lastActiveAt) : 'Not yet'}</td>
-                <td className="num">{count(a.hands)}</td>
-                <td className="num">{mb(a.storedBytes)}</td>
-                <td className="num">{count(a.thisMonth.coachAnswers)}</td>
-                <td className="num">{count(a.thisMonth.solves)}</td>
-                <td className="num">{usd(a.thisMonth.coachUsd + a.thisMonth.solveUsd)}</td>
-              </tr>
-            ))}
+            {sorted.map(a => {
+              const status = statusOf(a)
+              const isOpen = open === a.email
+              const failed = a.grading?.handsFailed ?? 0
+              const full = a.maxBytes ? a.storedBytes / a.maxBytes : 0
+              return (
+                <Fragment key={a.email}>
+                  <tr>
+                    <td>
+                      <button className="own-user" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : a.email)}>
+                        {a.email}
+                      </button>
+                      {a.owner && <small>You</small>}
+                    </td>
+                    <td title={STATUS_MEANS[status]}>
+                      <span className={`own-status s-${status.replace(' ', '-').toLowerCase()}`}>{status}</span>
+                    </td>
+                    <td>{a.lastActiveAt ? day(a.lastActiveAt) : 'Not yet'}</td>
+                    <td className="num">{count(a.hands)}</td>
+                    <td className="num">
+                      {gradingText(a)}
+                      {failed > 0 && <small className="own-warn">{count(failed)} failed</small>}
+                    </td>
+                    <td className="num">{usd(costOf(a.thisMonth))}</td>
+                  </tr>
+                  {isOpen && (
+                    <tr className="own-more">
+                      <td colSpan={6}>
+                        <dl>
+                          <div><dt>Joined</dt><dd>{day(a.joinedAt)}</dd></div>
+                          <div><dt>Last upload</dt><dd>{uploadText(a)}</dd></div>
+                          <div>
+                            <dt>Storage</dt>
+                            <dd className={full > 0.8 ? 'own-warn' : undefined}>
+                              {a.maxBytes ? `${mb(a.storedBytes)} of ${mb(a.maxBytes)}` : `${mb(a.storedBytes)}, no limit`}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>Coach</dt>
+                            <dd>
+                              {count(a.thisMonth.coachAnswers)} answer{a.thisMonth.coachAnswers === 1 ? '' : 's'},{' '}
+                              {a.ownKey ? 'own AI key' : usd(a.thisMonth.coachUsd)}
+                            </dd>
+                          </div>
+                          <div><dt>Solves</dt><dd>{count(a.thisMonth.solves)}, {usd(a.thisMonth.solveUsd)}</dd></div>
+                          <div><dt>Grading</dt><dd>{count(a.thisMonth.gradedHands)} hands, {usd(a.thisMonth.gradeUsd)}</dd></div>
+                          <div><dt>Cost last month</dt><dd>{usd(costOf(a.lastMonth))}</dd></div>
+                        </dl>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              )
+            })}
           </tbody>
         </table>
       </div>
-      <p className="ad-quiet">Coach answers, solves and cost are for this month.</p>
+      <p className="own-quiet">Click a user for details. Coach, solves and grading are for this month.</p>
     </section>
   )
 }

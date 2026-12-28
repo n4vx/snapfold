@@ -81,7 +81,9 @@ const stub = (name, filter, contents) => ({
 
 const COACH_ROUTES = ['coach/threads.ts', 'coach/notes.ts', 'coach/thread.ts', 'coach/thread/title.ts', 'coach/focus.ts', 'coach/chat.ts']
 const ROUTES = ['login.ts', ...COACH_ROUTES]
-await bundleFunctions({ entries: ROUTES.map(f => path.join(SRC, f)), outdir, plugins: [stub('stub-store', /\/store$/, STORE)] })
+// The admin page's grading progress: not looked at here, and it wants the whole store.
+const GRADE_RUN = stub('stub-grade-run', /\/gradeRun$/, 'export const gradeProgress = async () => null')
+await bundleFunctions({ entries: ROUTES.map(f => path.join(SRC, f)), outdir, plugins: [stub('stub-store', /\/store$/, STORE), GRADE_RUN] })
 const fn = {}
 for (const r of ROUTES) {
   const name = r.replace(/\.ts$/, '')
@@ -93,7 +95,7 @@ const aiKey = await (async () => {
   await esbuild.build({
     entryPoints: [path.join(ROOT, 'online', 'lib', 'aiKey.ts')],
     outfile: out, bundle: true, platform: 'node', format: 'esm', packages: 'external', logLevel: 'silent',
-    plugins: [stub('stub-store', /\/store$/, STORE)],
+    plugins: [stub('stub-store', /\/store$/, STORE), GRADE_RUN],
   })
   return import(pathToFileURL(out).href)
 })()

@@ -79,6 +79,7 @@ import {
 import { requireAccount } from '../lib/account'
 import { afterResponse } from '../lib/afterResponse'
 import { GRADE_BUDGET_MS, gradePending } from '../lib/gradeRun'
+import { friendMaxBytes } from '../lib/limits'
 import { parseHandFile, parseHistoryDirs } from '../../server/parser.mjs'
 import { sourceKeyOf } from '../../server/analyze.mjs'
 import { accountsByHero, capReport, fitMostRecent, megabytes } from '../../src/lib/historyFiles'
@@ -87,13 +88,6 @@ const HISTORY = 'history.json.gz'
 const DATA = 'data.json.gz'
 
 type Files = Record<string, string>
-
-/** A friend's whole raw history may not pass this. Env-overridable; his has no cap. */
-export const FRIEND_MAX_BYTES_DEFAULT = 5 * 1024 * 1024
-const friendMaxBytes = () => {
-  const n = Number(process.env.SNAPFOLD_FRIEND_MAX_BYTES)
-  return Number.isFinite(n) && n > 0 ? n : FRIEND_MAX_BYTES_DEFAULT
-}
 
 /** Grade after answering, if the platform will keep the function alive for it. */
 const gradeLater = (dataId: DataId) => afterResponse(() => gradePending(dataId, GRADE_BUDGET_MS))
@@ -235,7 +229,7 @@ export default async function handler(req: any, res: any) {
     const lock = await lockImports(dataId)
     if (!lock) return res.status(409).json(BUSY)
     try {
-      return await takeFiles(dataId, owner, incoming, body.final, res)
+      return await takeFiles(dataId, owner, incoming, body.final, sentBy(req), res)
     } finally {
       await releaseLease(dataId, 'import', lock).catch(() => {})
     }
@@ -244,8 +238,11 @@ export default async function handler(req: any, res: any) {
   }
 }
 
+/** The Mac app names itself (mac/Sources/Core.swift); anything else is the website. */
+const sentBy = (req: any): 'app' | 'site' => (/^Snapfold-Mac\//.test(String(req.headers?.['user-agent'] ?? '')) ? 'app' : 'site')
+
 /** Step two, under the account's import lease: merge, check the cap, rebuild, store. */
-async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final: unknown, res: any) {
+async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final: unknown, via: 'app' | 'site', res: any) {
   // Read inside the lease: a copy read before it could predate the upload
   // that held it, and writing that back would drop its files.
   const stored = (await readPayload<Files>(dataId, HISTORY)) ?? {}
@@ -300,7 +297,7 @@ async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final:
   for (const [key, text] of texts) stored[key] = text
 
   const data = reparse(stored)
-  await writePayload(dataId, HISTORY, stored, {})
+  await writePayload(dataId, HISTORY, stored, { via }) // `via` is what the admin page shows as the last upload
   // One row per changed file too: the server grades from history_files,
   // never from the payload above — see online/lib/store.ts.
   await saveHistoryFiles(dataId, changed)

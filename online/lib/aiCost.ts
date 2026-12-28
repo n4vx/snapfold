@@ -37,5 +37,17 @@ const SOLVE_IDLE_SECONDS = 10
 export const solveCostUsd = (solves: number, ms: number): number =>
   (ms / 1000 + solves * SOLVE_IDLE_SECONDS) * SOLVE_USD_PER_SECOND
 
-/** What the free plans include (neon.com/pricing, modal.com/pricing, read 2026-12-26). */
-export const FREE = { databaseBytes: 1024 ** 3, solverUsdPerMonth: 30 }
+/**
+ * Grading, per hour of server time: one CPU and 2 GB at Vercel's prices for the
+ * region the functions run in (read from the plan 2026-12-28). A little high on
+ * purpose: Vercel bills only the time the CPU is busy. It comes out of the $20
+ * of use the Pro plan includes each month before it costs anything more.
+ */
+const GRADE_USD_PER_HOUR = 0.128 + 2 * 0.0106
+export const gradeCostUsd = (ms: number): number => (ms / 3_600_000) * GRADE_USD_PER_HOUR
+
+/** Neon's price for keeping a GB for a month (the Launch plan, 2026-12-28). Its running time is billed on top. */
+export const DATABASE_USD_PER_GB_MONTH = 0.35
+
+/** What Modal gives free each month (modal.com/pricing, read 2026-12-26). */
+export const FREE = { solverUsdPerMonth: 30 }

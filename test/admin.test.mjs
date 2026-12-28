@@ -63,7 +63,12 @@ export const setBugDone = async (id, done) => {
 export const countWaiting = async () => W.requests.filter(r => r.status === 'pending').length
 const month = { coachAnswers: 0, coachUnpriced: 0, coachUsd: 0, solves: 2, solveMs: 60000, gradedHands: 0, gradeMs: 0 }
 export const readOverview = async () => ({
-  accounts: [{ email: 'him@example.com', thisMonth: month, lastMonth: { ...month, solves: 0, solveMs: 0 } }],
+  accounts: [
+    { email: 'him@example.com', owner: true, dataId: 'me', hands: 9, lastActiveAt: null, thisMonth: month, lastMonth: { ...month, solves: 0, solveMs: 0 } },
+    { email: 'new@example.com', owner: false, dataId: 'u7', hands: 1200, lastActiveAt: '2026-12-01T00:00:00Z', thisMonth: { ...month, gradeMs: 3600000 }, lastMonth: month },
+    { email: 'broken@example.com', owner: false, dataId: 'u8', hands: 5, lastActiveAt: null, thisMonth: month, lastMonth: month },
+    { email: 'empty@example.com', owner: false, dataId: 'u9', hands: 0, lastActiveAt: null, thisMonth: month, lastMonth: month },
+  ],
   databaseBytes: 5, coachSince: null,
 })
 `
@@ -89,6 +94,10 @@ async function bundle(entry, plugins = []) {
 
 const { default: login } = await bundle('online/functions/login.ts', [
   stub('stub-admin-store', /\/adminStore$/, ADMIN_STORE),
+  stub('stub-grade-run', /\/gradeRun$/, `export const gradeProgress = async id => {
+    if (id !== 'u7') throw Error('asked for ' + id)
+    return { handsTotal: 1000, handsDone: 640, handsFailed: 0, handsRemaining: 360 }
+  }`),
   stub('stub-store', /\/store$/, STORE),
 ])
 const session = await bundle('online/lib/session.ts')
@@ -196,6 +205,14 @@ test('only his account opens the page or answers a request', async () => {
   assert.equal(mine.body.requests.length, 1)
   assert.ok(mine.body.accounts[0].thisMonth.solveUsd > 0)
   assert.equal(mine.body.accounts[0].lastMonth.solveUsd, 0)
+  const [me, fresh, broken, empty] = mine.body.accounts
+  assert.equal(fresh.grading.handsDone, 640)
+  assert.ok(fresh.thisMonth.gradeUsd > 0.1 && fresh.thisMonth.gradeUsd < 0.2, 'an hour of grading is about 15 cents')
+  assert.ok(fresh.maxBytes > 0)
+  assert.equal(me.maxBytes, null, 'the owner has no limit')
+  // One account that cannot be read says so and does not take the page down.
+  assert.deepEqual([me.grading, broken.grading, empty.grading], [null, null, null])
+  assert.ok(mine.body.accounts.every(a => !('dataId' in a)), 'internal ids stay on the server')
 })
 
 test('a bug report is kept, emailed so a reply answers them, and can be marked done', async () => {
