@@ -36,6 +36,7 @@ import NavRail, { RailIcon, TAB_LABEL } from './components/NavRail'
 import { groupSessions } from './lib/session'
 import { coachScopeFor, coachScopeForHandIn, filesFor, nightScope, resolveScope } from './lib/scope'
 import { usePublishViewedHand } from './lib/viewedHand'
+import { useAnswerHandMentions } from './lib/useHandMentions'
 import { handCardById } from './lib/handCard'
 import { allEntries, entriesIn, entryIdOf, summaryEntries } from './lib/tournamentEntry'
 import { busiestGame, gameOf, handsInGame, tallyGames, type Game } from './lib/gameFormat'
@@ -304,6 +305,7 @@ export default function App() {
     [data, viewedHand]
   )
   usePublishViewedHand(viewedHand, viewedCard)
+  useAnswerHandMentions(data?.hands, data?.heroNames)
 
   /** "Report a bug", from the rail. Settings opens its own. */
   const [bugOpen, setBugOpen] = useState(false)
@@ -1096,6 +1098,7 @@ export default function App() {
           onExpand={() => setDock(d => ({ ...d, collapsed: false }))}
           onClose={() => setDock(d => ({ ...d, open: false, collapsed: false }))}
           hands={data.hands}
+          heroNames={data.heroNames}
           onOpenHand={openHandAnywhere}
           hrefForHand={hrefForHandAnywhere}
         />

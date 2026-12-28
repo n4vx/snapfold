@@ -62,6 +62,44 @@ export default function HandLink({ id, card, withTournament = false, onOpen, hre
   )
 }
 
+/** The number itself, inside the coach's sentence. Same link as the chip, drawn as text. */
+export function HandNumber({
+  id,
+  label,
+  card,
+  onOpen,
+  href,
+}: {
+  id: string
+  label: string
+  card: HandCard | null
+  onOpen: (id: string) => void
+  href?: (id: string, step?: number) => string
+}) {
+  const title = card ? `Open ${handCardTitle(card)}` : 'Open this hand'
+  if (!href) {
+    return (
+      <button type="button" className="cx-num" title={title} onClick={() => onOpen(id)}>
+        {label}
+      </button>
+    )
+  }
+  return (
+    <a
+      className="cx-num"
+      href={href(id, 0)}
+      title={title}
+      onClick={e => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+        e.preventDefault()
+        onOpen(id)
+      }}
+    >
+      {label}
+    </a>
+  )
+}
+
 /**
  * Whether these hands need their tournament named.
  *

@@ -337,6 +337,11 @@
   font-family: var(--font-mono); font-size: 11.5px; padding: 5px 12px;
   transition: background 0.15s, border-color 0.15s, transform 0.1s;
 }
+.cx-num {
+  display: inline; padding: 0; border: 0; background: none; cursor: pointer;
+  color: var(--accent); font: inherit; text-decoration: none;
+}
+.cx-num:hover { text-decoration: underline; text-underline-offset: 3px; }
 .cx-hand:active { transform: scale(0.97); }
 .cx-hand:hover { background: var(--active); border-color: var(--sel-outline); }
 .cx-hand-cards { color: var(--ink-2); }

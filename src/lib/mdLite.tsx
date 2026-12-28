@@ -11,13 +11,16 @@
 // eight runtime dependencies and the model's output is a known, narrow dialect.
 // Anything unrecognised falls through as the text it is, which is the correct
 // failure for a coach that occasionally writes a stray asterisk.
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 
-/** Bold, italic and code, applied inside one line. */
-function inline(text: string, keyBase: string): ReactNode[] {
+/** Draws `[#96](hand:<id>)`, which only lib/handMentions.ts writes. */
+export type HandRenderer = (id: string, label: string) => ReactNode
+
+/** Bold, italic, code and hand links, applied inside one line. */
+function inline(text: string, keyBase: string, hand?: HandRenderer): ReactNode[] {
   const out: ReactNode[] = []
   // One pass over the three forms, longest delimiter first so ** never loses to *.
-  const re = /(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|(?<![\w*])\*(?!\s)[^*\n]+?(?<!\s)\*(?![\w*]))/g
+  const re = /(\[#\d+\]\(hand:[^)\s]+\)|\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|(?<![\w*])\*(?!\s)[^*\n]+?(?<!\s)\*(?![\w*]))/g
   let last = 0
   let m: RegExpExecArray | null
   let i = 0
@@ -25,9 +28,12 @@ function inline(text: string, keyBase: string): ReactNode[] {
     if (m.index > last) out.push(text.slice(last, m.index))
     const tok = m[0]
     const key = `${keyBase}-${i++}`
-    if (tok.startsWith('**') || tok.startsWith('__')) out.push(<strong key={key}>{tok.slice(2, -2)}</strong>)
+    const link = /^\[(#\d+)\]\(hand:([^)\s]+)\)$/.exec(tok)
+    if (link) out.push(<Fragment key={key}>{hand ? hand(decodeURIComponent(link[2]), link[1]) : link[1]}</Fragment>)
+    else if (tok.startsWith('**') || tok.startsWith('__'))
+      out.push(<strong key={key}>{inline(tok.slice(2, -2), key, hand)}</strong>)
     else if (tok.startsWith('`')) out.push(<code key={key}>{tok.slice(1, -1)}</code>)
-    else out.push(<em key={key}>{tok.slice(1, -1)}</em>)
+    else out.push(<em key={key}>{inline(tok.slice(1, -1), key, hand)}</em>)
     last = m.index + tok.length
   }
   if (last < text.length) out.push(text.slice(last))
@@ -41,7 +47,7 @@ function inline(text: string, keyBase: string): ReactNode[] {
  * prefixed lines are list items. Line breaks inside a paragraph are preserved,
  * because the coach uses them to lay out a rule and its evidence.
  */
-export function Markdown({ text, className }: { text: string; className?: string }): ReactNode {
+export function Markdown({ text, className, hand }: { text: string; className?: string; hand?: HandRenderer }): ReactNode {
   const blocks: ReactNode[] = []
   const lines = String(text ?? '').split('\n')
 
@@ -56,7 +62,7 @@ export function Markdown({ text, className }: { text: string; className?: string
         {para.map((l, i) => (
           <span key={i}>
             {i > 0 && <br />}
-            {inline(l, `${key}-${i}`)}
+            {inline(l, `${key}-${i}`, hand)}
           </span>
         ))}
       </p>
@@ -69,7 +75,7 @@ export function Markdown({ text, className }: { text: string; className?: string
     blocks.push(
       <ul key={key}>
         {list.map((l, i) => (
-          <li key={i}>{inline(l, `${key}-${i}`)}</li>
+          <li key={i}>{inline(l, `${key}-${i}`, hand)}</li>
         ))}
       </ul>
     )
@@ -95,7 +101,7 @@ export function Markdown({ text, className }: { text: string; className?: string
       // Levels collapse to two: the model's ## and ### are both "a heading" here,
       // and honouring four sizes in a chat bubble looks like a stylesheet bug.
       const H = heading[1].length <= 2 ? 'h4' : 'h5'
-      blocks.push(<H key={key}>{inline(heading[2], key)}</H>)
+      blocks.push(<H key={key}>{inline(heading[2], key, hand)}</H>)
       continue
     }
     if (bullet) {

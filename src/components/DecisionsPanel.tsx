@@ -570,7 +570,7 @@ export default function DecisionsPanel({
                   const eqPct = eq != null ? eq * 100 : null
                   const decisive = d.priceDecides
                   const clears = odds && eqPct != null ? eqPct >= odds.pct : null
-                  const clash = !!odds && !decisive && !!clears && d.verdict !== 'good'
+                  const clash = !!odds && !decisive && !!clears && d.verdict !== 'good' && d.advice.tone === 'fold'
                   const finalPot = d.pot + d.toCall
                   const vsRange = d.equityVsRange != null && d.villainRange ? d.villainRange : null
                   const src = d.solution.source

@@ -411,6 +411,8 @@ export default function NightReport({ data, session: current, onOpenHand, hrefFo
               suggestions={['Review this session.', 'Did I actually stick to my focus points?', 'What one thing would have made the most difference tonight?']}
               onOpenHand={id => onOpenHand(id, 0)}
               hrefForHand={(id, step = 0) => hrefForHand(id, step)}
+              hands={data.hands}
+              heroNames={data.heroNames}
             />
           </Panel>
         </div>

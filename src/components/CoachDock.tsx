@@ -20,6 +20,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import { createPortal } from 'react-dom'
 import Coach from '../views/Coach'
 import type { HandCard } from '../lib/handCard'
+import type { HeroRef } from '../lib/hero'
 import type { Hand } from '../lib/types'
 import '../styles/coachdock.css'
 
@@ -73,6 +74,7 @@ interface Props {
   hrefForHand?: (id: string, step?: number) => string
   /** His hands, so a coach's solve card is rebuilt from the hand (see Coach). */
   hands?: Hand[]
+  heroNames?: HeroRef
 }
 
 export default function CoachDock({
@@ -87,6 +89,7 @@ export default function CoachDock({
   onOpenHand,
   hrefForHand,
   hands,
+  heroNames,
 }: Props) {
   const [width, setWidth] = useState(() => clamp(load()))
   const resize = useRef<{ x: number; w: number } | null>(null)
@@ -177,6 +180,7 @@ export default function CoachDock({
             onOpenHand={onOpenHand}
             hrefForHand={hrefForHand}
             hands={hands}
+            heroNames={heroNames}
             // Popping out closes this column. Never both at once — the same
             // conversation twice on one screen is noise, and this is the copy
             // that stops following what you type in the other one.

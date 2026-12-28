@@ -46,7 +46,10 @@ import { parseRangeScope } from '../lib/rangeSpot'
 import { DOCK_COACH_MESSAGE, openCoachWindow } from '../components/coachWindow'
 import { touchCoachScope } from '../components/coachRecent'
 import { Markdown } from '../lib/mdLite'
-import HandLink, { spansTournaments } from '../components/HandLink'
+import { useHandMentions } from '../lib/useHandMentions'
+import type { LinkedText } from '../lib/handMentions'
+import type { HeroRef } from '../lib/hero'
+import HandLink, { HandNumber, spansTournaments } from '../components/HandLink'
 import CoachSettings from '../components/CoachSettings'
 import { coachNeedsKey, loadAccount } from '../lib/account'
 import { useDictation } from '../components/useDictation'
@@ -108,6 +111,8 @@ interface Props {
    * to the spot the coach sent.
    */
   hands?: Hand[]
+  /** His names at the table, with `hands`: what the numbers in an answer link to. */
+  heroNames?: HeroRef
   /** Extra buttons at the end of the conversation's header — the side panel's hide and close. */
   headTools?: ReactNode
   /** The side panel is tucked away: dictation stops and its shortcut does nothing. */
@@ -280,6 +285,7 @@ function CoachChat({
   hidden = false,
   blocked = null,
   hands,
+  heroNames,
 }: Props & { blocked?: Blocked | null }) {
   const [scope, setScope] = useState(initialScope || 'global')
   const blockedRef = useRef(blocked)
@@ -302,6 +308,8 @@ function CoachChat({
    */
   const [threadsLoaded, setThreadsLoaded] = useState(false)
   const [entries, setEntries] = useState<CoachTurn[]>([])
+  /** The hands each answer names by number, as links. */
+  const mentions = useHandMentions(scope, entries, hands, heroNames)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [actions, setActions] = useState<CoachAction[]>([])
@@ -1073,7 +1081,7 @@ function CoachChat({
                     </span>
                   </div>
                 )}
-                <Message entry={e} onOpenHand={openHand} hrefForHand={standalone ? undefined : hrefForHand} />
+                <Message entry={e} linked={mentions[i] ?? null} onOpenHand={openHand} hrefForHand={standalone ? undefined : hrefForHand} />
                 {/* A solve the coach offered and he said yes to: it runs here,
                     in this browser, when he taps it — never on its own. */}
                 {e.solveOffers?.map(o => (
@@ -1324,14 +1332,18 @@ function DownIcon() {
 
 function Message({
   entry,
+  linked,
   onOpenHand,
   hrefForHand,
 }: {
   entry: CoachTurn
+  linked: LinkedText | null
   onOpenHand: (id: string) => void
   hrefForHand?: (id: string, step?: number) => string
 }) {
-  const hands = entry.actions ? handsTouched(entry.actions) : []
+  // The hands it opened, then the ones it only named: both get a chip.
+  const opened = entry.actions ? handsTouched(entry.actions) : []
+  const hands = [...opened, ...(linked?.hands ?? []).filter(m => !opened.some(o => (o.card?.id ?? o.id) === m.id))]
   const named = spansTournaments(hands.map(h => h.card?.tournament))
   const wrote = entry.actions?.filter(a => a.write) ?? []
   return (
@@ -1341,7 +1353,19 @@ function Message({
       {entry.role === 'user' ? (
         <div className="cx-body">{entry.content}</div>
       ) : (
-        <Markdown text={entry.content} className="cx-body" />
+        <Markdown
+          text={linked?.text ?? entry.content}
+          className="cx-body"
+          hand={(id, label) => (
+            <HandNumber
+              id={id}
+              label={label}
+              card={linked?.hands.find(h => h.id === id)?.card ?? null}
+              onOpen={onOpenHand}
+              href={hrefForHand}
+            />
+          )}
+        />
       )}
       {entry.partial && <div className="cx-partial small">cut off</div>}
       {!!hands.length && (
