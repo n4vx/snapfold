@@ -69,6 +69,43 @@ export const FORMAT_NOTE = {
     'And the room drops a random "Escape" bonus into the pot before the blinds on a minority of hands — the room says 5 to 500bb, most often 5, and his so far have been small — funded by an extra 4.25% of rake on top of the usual 5.75%, a 10% rake overall, which is expensive. That bonus is dead money: it widens what is worth stealing and defending on the hands that have it, and it sits inside the winner\'s result, so a big win can be a bonus rather than a hand played well. The hand tool says when one was in the pot.',
 }
 
+/** The same, for a GGPoker player: nothing about Winamax's own cash format. */
+const GG_CASH_NOTE =
+  'CASH, not a tournament. No ICM, no pay ladder — so regs raise and 3-bet several points more than in a tournament, and the bands here reflect that. Every pot is also raked, which no chart accounts for. ' +
+  'He plays on GGPoker, in dollars. The hand tool names the table: Rush & Cash is its fast-fold format, where he gets a new table the moment he folds, so waiting for a good hand costs him only the blinds. ' +
+  'GGPoker sometimes drops bonus money into the pot before the blinds; it is dead money, it sits inside the winner\'s result, and the hand tool says when there was some. ' +
+  'Opponents are codes there, not names, so there are no reads on them.'
+
+const onGg = () => appData().hands?.[0]?.site === 'ggpoker'
+
+/** The notes for the site on screen (src/lib/site.ts). */
+export const formatNotes = () => (onGg() ? { ...FORMAT_NOTE, cash: GG_CASH_NOTE } : FORMAT_NOTE)
+
+/**
+ * Why a hand was not found. One from the other site is not missing: only one
+ * site's hands are shown at a time, and "no such hand" would be untrue.
+ */
+export function noHand(id) {
+  const from = /^(wx|gg)[:_]/.exec(String(id ?? '').trim())?.[1]
+  return notHere('hand', id, from && (from === 'gg'))
+}
+/** The same for a night, `<date>|<kind>` with `|gg` behind it on GGPoker… */
+export const noSession = id => notHere('session', id, /\|/.test(String(id)) ? /\|gg$/.test(String(id)) : null)
+/** …and for a tournament, named after its file. */
+export const noTournament = file => {
+  const name = String(file ?? '').split('/').pop()
+  return notHere('tournament', file, /^GG\d{8}/.test(name) ? true : /^\d{8}_/.test(name) ? false : null)
+}
+
+/** `gg`: whether the name is a GGPoker one, or null when it does not say. */
+function notHere(what, name, gg) {
+  if (typeof gg === 'boolean' && gg !== onGg()) {
+    const [here, there] = gg ? ['Winamax', 'GGPoker'] : ['GGPoker', 'Winamax']
+    return `"${name}" is a ${there} ${what}, and Snapfold is showing ${here}. It is not lost: he can switch site in Settings, under Hand history, then ask again.`
+  }
+  return `No ${what} matching "${name}".`
+}
+
 /** Column headings for the career table. Short, because they repeat per row. */
 const COL_NAME = { mtt6: '6-max', mtt8: '8-max', short: '3/4-handed', cash: 'cash' }
 
@@ -212,7 +249,7 @@ const sessionTool = tool({
     const eng = await engine()
     const data = appData()
     const session = await sessionById(id)
-    if (!session) return id ? `No session matching "${id}".` : 'No sessions found.'
+    if (!session) return id ? noSession(id) : 'No sessions found.'
 
     const s = eng.sessionStats(session, data.hands, data.tournaments, data.reports, data.heroNames)
     const L = [`# ${s.session.label} (${s.session.id}) — ${s.session.hands.length} hands`, '']
@@ -229,12 +266,12 @@ const sessionTool = tool({
     }
     // A night can span both tournament formats, and they are graded on different
     // bands. The coach is told which it is looking at rather than left to average.
-    const nightFormats = [...new Set(s.session.hands.map(formatOf))].filter(f => FORMAT_NOTE[f])
+    const nightFormats = [...new Set(s.session.hands.map(formatOf))].filter(f => formatNotes()[f])
     if (nightFormats.length) {
       L.push(
         nightFormats.length > 1
           ? `MIXED FORMATS tonight: ${nightFormats.join(' and ')}. They are graded on different bands and must be read separately — full ring is ~3-4 points tighter on VPIP and PFR than 6-max, cash is a few points MORE aggressive on PFR and 3-bet, and an expresso is a different game again at roughly double the VPIP. A single sentence about "tonight" that spans two of these describes nobody.`
-          : `Format: ${FORMAT_NOTE[nightFormats[0]]}.`,
+          : `Format: ${formatNotes()[nightFormats[0]]}.`,
         ''
       )
     }
@@ -362,7 +399,7 @@ const tournamentTool = tool({
     // neither can the `#2` of a second buy-in, which is why this is resolveEntry
     // and not parseEntryId. See its header in data.mjs.
     const found = resolveEntry(data.hands, file)
-    if (!found) return `No tournament matching "${file}".`
+    if (!found) return noTournament(file)
     const { file: real, life } = found
 
     const session = eng.tournamentSession(data.hands, eng.entryIdOf(real, life), data.heroNames)
@@ -389,7 +426,7 @@ const tournamentTool = tool({
     )
 
     const fmt = formatOf(session.hands[0])
-    L.push(`Format: ${FORMAT_NOTE[fmt] ?? fmt}.`)
+    L.push(`Format: ${formatNotes()[fmt] ?? fmt}.`)
     if (t) {
       L.push(
         `Result: ${t.finishPlace ? `finished ${t.finishPlace}${t.registered ? ` of ${t.registered}` : ''}` : 'no summary yet — it may still be running'}` +
@@ -504,7 +541,7 @@ const handTool = tool({
     const eng = await engine()
     const data = appData()
     const hand = resolveHand(data.hands, id)
-    if (!hand) return `No hand matching "${id}".`
+    if (!hand) return noHand(id)
 
     const snaps = eng.buildReplay(hand)
     const cached = data.reports[hand.id]
@@ -522,7 +559,7 @@ const handTool = tool({
         ? `Cash table format: ${hand.cashVariant}${hand.cashVariant.toUpperCase() === 'ESCAPE' ? ' (fast-fold, with random bonus pots)' : ''}.`
         : '',
       hand.escapePot > 0 && hand.bb
-        ? `An Escape bonus of ${hand.escapePot}€ (${n1(hand.escapePot / hand.bb)}bb) was in the pot before the blinds — the room's money, nobody's bet. ` +
+        ? `${hand.site === 'ggpoker' ? 'A cash drop' : 'An Escape bonus'} of ${hand.escapePot}${hand.currency} (${n1(hand.escapePot / hand.bb)}bb) was in the pot before the blinds — the room's money, nobody's bet. ` +
           `It made calling and stealing cheaper than the bet sizes alone suggest, and it is inside the winner's result: the net above includes it.`
         : '',
       block,
@@ -564,7 +601,7 @@ const findHandsTool = tool({
     let pool = data.hands.filter(inFormat)
     if (session) {
       const s = await sessionById(session)
-      if (!s) return `No session matching "${session}".`
+      if (!s) return noSession(session)
       pool = s.hands
     }
     if (tournament) pool = pool.filter(h => String(h.tournamentName ?? '').toLowerCase().includes(tournament.toLowerCase()))
@@ -575,7 +612,7 @@ const findHandsTool = tool({
     // quietly include the bust from the run before it.
     if (file) {
       const found = resolveEntry(data.hands, file)
-      if (!found) return `No tournament matching "${file}".`
+      if (!found) return noTournament(file)
       const run = eng.tournamentSession(data.hands, eng.entryIdOf(found.file, found.life), data.heroNames)
       const ids = new Set((run?.hands ?? []).map(h => h.id))
       pool = pool.filter(h => ids.has(h.id))
@@ -656,12 +693,12 @@ const villainTool = tool({
     let pool = data.hands
     if (session) {
       const s = await sessionById(session)
-      if (!s) return `No session matching "${session}".`
+      if (!s) return noSession(session)
       pool = s.hands
     }
     if (file) {
       const found = resolveEntry(data.hands, file)
-      if (!found) return `No tournament matching "${file}".`
+      if (!found) return noTournament(file)
       const run = eng.tournamentSession(data.hands, eng.entryIdOf(found.file, found.life), data.heroNames)
       const ids = new Set((run?.hands ?? []).map(h => h.id))
       pool = pool.filter(h => ids.has(h.id))
@@ -1380,7 +1417,7 @@ const changeVerdictTool = tool({
     if (!String(why ?? '').trim()) return 'Say why in a line — it is shown under the verdict on his screen.'
     const data = appData()
     const hand = resolveHand(data.hands, id)
-    if (!hand) return `No hand matching "${id}". Nothing was changed.`
+    if (!hand) return `${noHand(id)} Nothing was changed.`
     const cached = data.reports[hand.id]
     // Without the finished analysis the verdict here is the chart's first pass,
     // before equities and solves land — it could be about to become a nash
@@ -1439,7 +1476,7 @@ const restoreVerdictTool = tool({
   execute: async ({ hand: id, step }) => {
     const data = appData()
     const hand = resolveHand(data.hands, id)
-    if (!hand) return `No hand matching "${id}". Nothing was changed.`
+    if (!hand) return `${noHand(id)} Nothing was changed.`
     return clearVerdict({ hand: hand.id, step })
       ? `Back to the app's grade on ${handLabel(hand)}, step ${step}.`
       : `You had not changed the verdict at step ${step} of ${handLabel(hand)}. Nothing was changed.`
@@ -1478,7 +1515,7 @@ async function solveSpotFor(id, step) {
   const eng = await engine()
   const data = appData()
   const hand = resolveHand(data.hands, id)
-  if (!hand) return { error: `No hand matching "${id}".` }
+  if (!hand) return { error: noHand(id) }
   const spot = eng.buildSolveSpot(hand, Number(step))
   return { hand, spot, refused: eng.isRefusal(spot) ? spot : null }
 }

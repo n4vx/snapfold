@@ -273,7 +273,7 @@ export function sessionStats(
   // charged him for a single entry and dropped whatever the second one won.
   const summaryFor = (file: string) => tournaments.find(x => baseOf(x.file) === baseOf(file)) ?? null
   const nameOf = (t: TournamentSummary | null, file: string) =>
-    t?.name ?? baseOf(file).replace(/^\d{8}_/, '').replace(/_real_holdem_no-limit$/, '')
+    t?.name ?? baseOf(file).replace(/^\d{8}_/, '').replace(/^GG\d{8}-\d{4} - /, '').replace(/_real_holdem_no-limit$/, '')
 
   const results: TournamentResult[] = []
   if (session.kind === 'tournament') {

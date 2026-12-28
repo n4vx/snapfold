@@ -42,7 +42,7 @@ export const coachTreeStamp = async id => { const st = of(id); st.reads.stamp++;
 export const loadTree = async id => { const st = of(id); st.reads.tree++; return { ...st.files } }
 export const saveTree = async (id, files) => { const st = of(id); st.reads.saves++; st.files = { ...files }; st.version++; return id + ':' + stamp(st) }
 export const saveChanged = async (id, changed, removed) => { const st = of(id); st.reads.saves++; st.files = { ...st.files, ...changed }; for (const r of removed) delete st.files[r]; st.version++ }
-export const readPayload = async () => null
+export const readPayload = async (id, name) => globalThis.__payloads?.[id]?.[name] ?? null
 export const readPayloadMeta = async () => null
 export const readSolve = async () => null
 export const listSolves = async () => []
@@ -265,4 +265,39 @@ test("when the account being drained for gives up, the holder's held-back reques
   assert.equal(entered, true, 'admitted while the first request still holds the coach')
   release()
   await holder
+})
+
+test('the coach reads the hands of the site on screen, even while another tab shows the other', async () => {
+  const hand = (id, site, heroName) => ({ id, site, heroName })
+  globalThis.__payloads = {
+    u90: { 'data.json.gz': { hands: [hand('wx:1', 'winamax', 'nova'), hand('wx:2', 'winamax', 'nova'), hand('gg:1', 'ggpoker', 'Hero')], tournaments: [], heroNames: ['nova', 'Hero'] } },
+  }
+  const seen = site => coach.withCoach({ dataId: 'u90', site }, async ({ data }) => {
+    const before = data.appData().hands.map(h => h.id)
+    await tick() // the other request is inside now
+    assert.deepEqual(data.appData().hands.map(h => h.id), before)
+    return [before, data.appData().heroNames]
+  })
+  const [gg, wx, none] = await Promise.all([seen('ggpoker'), seen('winamax'), seen(null)])
+  assert.deepEqual(gg, [['gg:1'], ['Hero']])
+  assert.deepEqual(wx, [['wx:1', 'wx:2'], ['nova']])
+  assert.deepEqual(none, wx, 'no choice made: the site played most')
+  assert.equal(coach.siteWanted({ headers: { cookie: 'a=b; snapfold_site=ggpoker' } }), 'ggpoker')
+})
+
+test('the coach is told about the site on screen, and a hand from the other one is not called missing', async () => {
+  const data = await import('../server/coach/data.mjs')
+  const { FORMAT_NOTE, formatNotes, noHand, noSession, noTournament } = await import('../server/coach/tools.mjs')
+  let site = 'winamax'
+  data.setDataSource({ getData: () => ({ hands: [{ id: 'x', site }], tournaments: [], heroNames: [] }), getReports: () => ({}) })
+  assert.equal(formatNotes(), FORMAT_NOTE, 'Winamax text is untouched')
+  assert.match(noHand('gg:RC1'), /is a GGPoker hand/)
+  assert.match(noHand('wx:1'), /^No hand matching/)
+  site = 'ggpoker'
+  assert.doesNotMatch(formatNotes().cash, /Winamax|Escape/i)
+  assert.match(noHand('wx:1'), /is a Winamax hand/)
+  assert.match(noSession('2026-12-28|cash'), /is a Winamax session/)
+  assert.match(noSession('2026-12-28'), /^No session matching/)
+  assert.match(noTournament('20261228_BIG(1)_real_holdem_no-limit.txt'), /is a Winamax tournament/)
+  assert.match(noTournament('GG20261228-1423 - Big.txt'), /^No tournament matching/)
 })

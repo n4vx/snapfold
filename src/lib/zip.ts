@@ -30,7 +30,7 @@ const DAMAGED = 'That zip is damaged or incomplete. Make it again, or drop the f
 
 /** Every .txt in the zip. Nothing is unpacked until head() or text() is called. */
 export async function readZip(file: Blob): Promise<ZipText[]> {
-  if (file.size > MAX_ZIP) throw new Error('That zip is too big. Zip only your Winamax accounts folder.')
+  if (file.size > MAX_ZIP) throw new Error('That zip is too big. Zip only the folder with your hands.')
   const bytes = new Uint8Array(await file.arrayBuffer())
   const view = new DataView(bytes.buffer)
   try {
@@ -50,7 +50,7 @@ function list(bytes: Uint8Array<ArrayBuffer>, view: DataView): ZipText[] {
   if (end < lowest) throw new Error(DAMAGED)
   const count = view.getUint16(end + 10, true)
   let at = view.getUint32(end + 16, true)
-  if (count === 0xffff || at === 0xffffffff) throw new Error('That zip is too big. Zip only your Winamax accounts folder.')
+  if (count === 0xffff || at === 0xffffffff) throw new Error('That zip is too big. Zip only the folder with your hands.')
 
   const out: ZipText[] = []
   let total = 0
@@ -68,7 +68,7 @@ function list(bytes: Uint8Array<ArrayBuffer>, view: DataView): ZipText[] {
     if (flags & 1) throw new Error('That zip has a password. Make one without, or drop the folder instead.')
     if (method !== 0 && method !== 8) throw new Error('That zip uses a format this page cannot read. Drop the folder instead.')
     total += size
-    if (size > MAX_ENTRY || total > MAX_TOTAL) throw new Error('That zip is too big. Zip only your Winamax accounts folder.')
+    if (size > MAX_ENTRY || total > MAX_TOTAL) throw new Error('That zip is too big. Zip only the folder with your hands.')
 
     const unpack = (limit: number) => {
       if (local + 30 > bytes.length || view.getUint32(local, true) !== 0x04034b50) throw new Error(DAMAGED)

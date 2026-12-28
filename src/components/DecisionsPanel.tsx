@@ -137,7 +137,7 @@ interface Props {
    */
   currentBoardLen?: number
   onSeek: (step: number) => void
-  currency: 'chips' | '€'
+  currency: Hand['currency']
   bbSize: number
   /** The cards dealt on a decision's street, for its heading. */
   streetCards?: (step: number) => string[]

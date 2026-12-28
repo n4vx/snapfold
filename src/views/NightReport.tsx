@@ -12,7 +12,7 @@ import type { HistoryData, Hand } from '../lib/types'
 import type { Session } from '../lib/session'
 import { sessionStats, scoreFocus, type SessionStats, type FocusScore, type TournamentResult } from '../lib/sessionStats'
 import { useAnalysisCache, useCoachNotes } from '../lib/api'
-import { fmtMoney, fmtDate } from '../lib/format'
+import { fmtMoney, fmtDate, money } from '../lib/format'
 import { navClick } from '../lib/nav'
 import { STAT } from '../lib/statNames'
 import { entriesIn } from '../lib/tournamentEntry'
@@ -168,8 +168,8 @@ export default function NightReport({ data, session: current, onOpenHand, hrefFo
         stats={
           isTournament
             ? [
-                { label: 'Buy-ins', value: `${stats.money.buyIns.toFixed(2)}€` },
-                { label: 'Payouts', value: `${stats.money.returned.toFixed(2)}€` },
+                { label: 'Buy-ins', value: `${money(stats.money.buyIns)}` },
+                { label: 'Payouts', value: `${money(stats.money.returned)}` },
                 {
                   label: 'Net result',
                   value: fmtMoney(stats.money.net),
@@ -225,7 +225,7 @@ export default function NightReport({ data, session: current, onOpenHand, hrefFo
                         <Dots
                           items={[
                             `${hhmm(bar.start)}–${hhmm(bar.end)} (${duration(bar.end - bar.start)})`,
-                            isTournament ? `${bar.t.buyIn.toFixed(2)}€ buy-in` : null,
+                            isTournament ? `${money(bar.t.buyIn)} buy-in` : null,
                             isTournament && bar.t.finishPlace
                               ? `Finished ${ordinal(bar.t.finishPlace)}${bar.t.registered ? ` of ${bar.t.registered}` : ''}`
                               : isTournament

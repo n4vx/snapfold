@@ -182,7 +182,7 @@ export default function Replayer({
       const st = statById.get(h.id)
       if (filter === 'showdown') return h.showdown.length > 0 && !!st?.wentToSD
       if (!st) return false
-      return h.currency === '€' ? Math.abs(st.netChips) >= 2 : Math.abs(st.netBB) >= 20
+      return h.currency !== 'chips' ? Math.abs(st.netChips) >= 2 : Math.abs(st.netBB) >= 20
     },
     [filter, stars, statById, gradeById]
   )
@@ -811,8 +811,8 @@ function startingHand(cards: string[]): string | null {
 }
 
 /** The column heading over the results, in whatever the units toggle says. */
-function unitHead(units: Units, currency: 'chips' | '€' | undefined): string {
-  if (currency === '€') return units === 'bb' ? 'bb' : '€'
+function unitHead(units: Units, currency: Hand['currency'] | undefined): string {
+  if (currency && currency !== 'chips') return units === 'bb' ? 'bb' : currency
   return units === 'chips' ? 'chips' : 'bb'
 }
 
@@ -820,7 +820,7 @@ function unitHead(units: Units, currency: 'chips' | '€' | undefined): string {
 function resultIn(net: number, hand: Hand, units: Units): string {
   const sign = net > 0 ? '+' : net < 0 ? '−' : ''
   const chips = sign + fmtAmount(Math.abs(net), hand.currency)
-  if (hand.currency === '€') return fmtMoney(net)
+  if (hand.currency !== 'chips') return fmtMoney(net, hand.currency)
   if (!(hand.bb > 0) || units === 'chips') return chips
   const bb = sign + (Math.abs(net) / hand.bb).toFixed(1) + ' bb'
   return units === 'both' ? `${bb} · ${chips}` : bb
@@ -953,7 +953,7 @@ const HandRow = memo(function HandRow({
           const chips = sign + fmtAmount(Math.abs(n), h.currency)
           if (!(h.bb > 0) || units === 'chips') return <span className="res-bb">{chips}</span>
           const bb = <span className="res-bb">{sign + fmtBB(Math.abs(n), h.bb)}</span>
-          if (units === 'bb' && h.currency !== '€') return bb
+          if (units === 'bb' && h.currency === 'chips') return bb
           return (
             <>
               {bb}

@@ -218,7 +218,8 @@ export const GAME_ORDER: Game[] = ['mtt', 'expresso', 'cash']
  * tournament's name. If Winamax ever ships a scheduled MTT with "Expresso" in
  * its title, parse `Mode` in server/parser.mjs and prefer it where it exists.
  */
-const EXPRESSO = /expresso/i
+// GGPoker's name for the same thing is Spin & Gold.
+const EXPRESSO = /expresso|spin ?(?:&|and) ?gold/i
 
 /**
  * What game this hand is — what he sat down to play.

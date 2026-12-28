@@ -1,5 +1,5 @@
 // Rename a conversation.
-import { persistCoach, serializeTree, coachErrorStatus, withCoach } from '../../../lib/coach'
+import { persistCoach, serializeTree, coachErrorStatus, withCoach, siteWanted } from '../../../lib/coach'
 import { requireAccount } from '../../../lib/account'
 
 export default async function handler(req: any, res: any) {
@@ -9,7 +9,7 @@ export default async function handler(req: any, res: any) {
     if (typeof scope !== 'string' || !scope) {
       return res.status(400).json({ error: 'scope is required.' })
     }
-    const saved = await withCoach(dataId, async ({ memory }) => {
+    const saved = await withCoach({ dataId, site: siteWanted(req) }, async ({ memory }) => {
       const before = serializeTree(dataId)
       const out = memory.setThreadTitle(scope, title)
       await persistCoach(dataId, before)

@@ -22,7 +22,7 @@ import type { Position } from '../lib/gto'
 import { computeLuck, type LuckSummary } from '../lib/luck'
 import ProfitChart, { type ChartPoint } from '../components/ProfitChart'
 import StatBand from '../components/StatBand'
-import { fmtMoney, fmtDate, fmtPct } from '../lib/format'
+import { fmtMoney, fmtDate, fmtPct, money } from '../lib/format'
 import { navClick } from '../lib/nav'
 import { entryIdOf, summaryEntries } from '../lib/tournamentEntry'
 import { scoreFocus } from '../lib/sessionStats'
@@ -318,7 +318,7 @@ export default function CareerReport({ data, game, onOpenHand, hrefForHand, onPi
           game === 'cash'
             ? [{ label: 'Net profit', value: fmtMoney(total), className: total >= 0 ? 'pos' : 'neg' }]
             : [
-                { label: 'Buy-ins', value: `${buyIns.toFixed(2)}€` },
+                { label: 'Buy-ins', value: `${money(buyIns)}` },
                 {
                   label: 'Return on investment',
                   value: roi == null ? '—' : fmtPct(roi, 1),
@@ -473,12 +473,12 @@ export default function CareerReport({ data, game, onOpenHand, hrefForHand, onPi
                           )}
                         </td>
                         <td className="num small muted">{fmtDate(t.started)}</td>
-                        <td className="num">{e.buyInTotal.toFixed(2)}€</td>
+                        <td className="num">{money(e.buyInTotal)}</td>
                         <td className="num">
                           {e.finishPlace ?? '—'}
                           {e.registered ? <span className="muted"> / {e.registered}</span> : null}
                         </td>
-                        <td className="num">{(e.winnings + e.bounty).toFixed(2)}€</td>
+                        <td className="num">{money((e.winnings + e.bounty))}</td>
                         <td className={`num ${e.net >= 0 ? 'pos' : 'neg'}`}>{fmtMoney(e.net)}</td>
                       </tr>
                     )

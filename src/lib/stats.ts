@@ -136,7 +136,9 @@ export function handStats(hands: Hand[], hero: HeroRef): HandStat[] {
      * numbers are where that one is graded.
      */
     const wentToSD = sawFlop && h.showdown.length > 0 && h.showdown.some(s => s.player === heroName)
-    const net = won - contributed
+    const mine = (list?: { player: string; amount: number }[]) =>
+      (list ?? []).filter(x => x.player === heroName).reduce((s, x) => s + x.amount, 0)
+    const net = won + mine(h.returned) + mine(h.cashouts) - contributed
 
     out.push({
       id: h.id,

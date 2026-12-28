@@ -4,6 +4,7 @@
 // Every node keeps the ORIGINAL snapshot index it came from: the keyboard moves
 // one snapshot at a time, and the map only regroups what it shows (a run of
 // folds becomes one row) without renumbering anything.
+import { fmtAmount } from '../../lib/format'
 import type { Hand } from '../../lib/types'
 import type { Snapshot } from '../../lib/replay'
 import { positionsForHand } from '../../lib/replay'
@@ -37,7 +38,7 @@ export function buildActionNodes(hand: Hand, snaps: Snapshot[], report: HandRepo
 
   const bb = hand.bb || 0
   const money = (n: number) => {
-    if (hand.currency === '€') return n.toFixed(2) + '€'
+    if (hand.currency !== 'chips') return fmtAmount(n, hand.currency)
     if (!bb) return Math.round(n).toLocaleString('en-US')
     const inBB = n / bb
     return (inBB >= 10 ? inBB.toFixed(0) : inBB.toFixed(1)) + 'bb'

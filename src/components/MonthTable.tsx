@@ -12,6 +12,7 @@
 // row by whether it won. The detail behind each number — how many decisions,
 // which reg range — is in its hover, not printed under it: printed, it made
 // every cell three lines of small grey text and the figure hard to find.
+import { money } from '../lib/format'
 import { useLayoutEffect, useRef } from 'react'
 import type { MonthMoney, MonthRow } from '../lib/trends'
 import type { Band } from '../lib/gameFormat'
@@ -41,8 +42,8 @@ const monthName = (m: string) =>
   })
 
 const signed = (n: number, digits = 1) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(digits)}`
-const euros = (n: number) => `${n < 0 ? '−' : ''}${Math.abs(n).toFixed(2)}€`
-const signedEuros = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(2)}€`
+const amount = (n: number) => `${n < 0 ? '−' : ''}${money(Math.abs(n))}`
+const signedAmount = (n: number) => `${n >= 0 ? '+' : '−'}${money(Math.abs(n))}`
 
 /**
  * Better or worse than the month before, for a row where down is better.
@@ -232,7 +233,7 @@ export default function MonthTable({
               const m = moneyOf(r)
               return (
                 <Cell key={r.month} tone={signTone(m ? m.net : null)}>
-                  {m ? signedEuros(m.net) : <Gap why="—" />}
+                  {m ? signedAmount(m.net) : <Gap why="—" />}
                 </Cell>
               )
             })}
@@ -260,7 +261,7 @@ export default function MonthTable({
                   const m = moneyOf(r)
                   return (
                     <Cell key={r.month} title={m ? `${m.entries} buy-ins` : undefined}>
-                      {m && m.entries ? euros(m.spent) : <Gap why="none" />}
+                      {m && m.entries ? amount(m.spent) : <Gap why="none" />}
                     </Cell>
                   )
                 })}
@@ -277,9 +278,9 @@ export default function MonthTable({
                   return (
                     <Cell
                       key={r.month}
-                      title={m && m.bounties ? `${euros(m.bounties)} of it in bounties` : undefined}
+                      title={m && m.bounties ? `${amount(m.bounties)} of it in bounties` : undefined}
                     >
-                      {m && m.entries ? euros(m.won) : <Gap why="—" />}
+                      {m && m.entries ? amount(m.won) : <Gap why="—" />}
                     </Cell>
                   )
                 })}

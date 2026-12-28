@@ -3,9 +3,29 @@
 // Small and shared: a euro figure formatted one way in the report and another in
 // the picker reads as two different numbers about the same tournament. The minus
 // is U+2212, not a hyphen — it aligns under digits.
-export function fmtMoney(n: number): string {
+
+import type { Currency } from './types'
+
+/** Unsigned money, the symbol on the side each currency puts it. */
+export const money = (n: number, currency: Currency = shown): string =>
+  currency === '$' ? `$${n.toFixed(2)}` : `${n.toFixed(2)}€`
+
+/**
+ * The money of the site on screen, for totals, which come with no hand to ask.
+ *
+ * One value for the page because only one site is ever shown (lib/site.ts). Set
+ * by App.tsx. Browser only: a server answers several accounts at once and must
+ * pass the hand's own currency instead.
+ */
+let shown: Currency = '€'
+export const showMoneyIn = (c: '€' | '$') => {
+  shown = c
+}
+export const moneySign = () => shown
+
+export function fmtMoney(n: number, currency: Currency = shown): string {
   const sign = n < 0 ? '−' : n > 0 ? '+' : ''
-  return `${sign}${Math.abs(n).toFixed(2)}€`
+  return `${sign}${money(Math.abs(n), currency)}`
 }
 
 export function fmtChips(n: number): string {
@@ -14,8 +34,8 @@ export function fmtChips(n: number): string {
   return Math.round(n).toLocaleString('en-US')
 }
 
-export function fmtAmount(n: number, currency: 'chips' | '€'): string {
-  return currency === '€' ? n.toFixed(2) + '€' : fmtChips(n)
+export function fmtAmount(n: number, currency: Currency): string {
+  return currency === 'chips' ? fmtChips(n) : money(n, currency)
 }
 
 export function fmtDate(iso: string | null): string {

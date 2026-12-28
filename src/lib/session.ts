@@ -90,7 +90,9 @@ export function groupSessions(hands: Hand[]): Session[] {
   for (const h of hands) {
     const night = nightOf(h.timestamp)
     if (!night) continue
-    const id = `${night}|${kindOf(h)}`
+    // The site is named for GGPoker only: conversations are filed under this id, and
+    // every Winamax one already has the short form.
+    const id = `${night}|${kindOf(h)}${h.site === 'ggpoker' ? '|gg' : ''}`
     const list = byId.get(id)
     if (list) list.push(h)
     else byId.set(id, [h])

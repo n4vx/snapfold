@@ -1,6 +1,7 @@
 // Rebuilds a hand action-by-action into renderable snapshots.
 import type { Hand, HandAction } from './types'
 import type { Position } from './gto'
+import { fmtAmount } from './format'
 
 export interface Snapshot {
   step: number
@@ -187,9 +188,7 @@ export function buildReplay(hand: Hand): Snapshot[] {
   for (const s of hand.seats) { stacks[s.name] = s.stack; contrib[s.name] = 0 }
   if (hand.heroName && hand.heroCards) revealed[hand.heroName] = hand.heroCards
 
-  const currency = hand.currency === '€' ? '€' : ''
-  const fmt = (n: number) =>
-    currency ? n.toFixed(2) + currency : n.toLocaleString('en-US')
+  const fmt = (n: number) => (hand.currency === 'chips' ? n.toLocaleString('en-US') : fmtAmount(n, hand.currency))
 
   const snap = (
     label: string,
@@ -304,6 +303,13 @@ export function buildReplay(hand: Hand): Snapshot[] {
   }
   collectStreet()
 
+  // An uncalled bet goes back before the pot is won: it was never at risk.
+  for (const r of hand.returned ?? []) {
+    stacks[r.player] = (stacks[r.player] || 0) + r.amount
+    contrib[r.player] = (contrib[r.player] || 0) - r.amount
+    pot = Math.max(0, pot - r.amount)
+  }
+
   for (const sd of hand.showdown) {
     revealed[sd.player] = sd.cards
     snap(`${sd.player} shows ${sd.cards.join(' ')}${sd.desc ? ` (${sd.desc})` : ''}`, null, null, 'showdown')
@@ -319,6 +325,13 @@ export function buildReplay(hand: Hand): Snapshot[] {
     snap(
       `${w.player} wins the ${fmt(w.amount)} pot (net ${netLabel})`,
       null, null, hand.board.length ? 'showdown' : 'preflop', w.player
+    )
+  }
+  for (const c of hand.cashouts ?? []) {
+    stacks[c.player] = (stacks[c.player] || 0) + c.amount
+    snap(
+      c.amount >= 0 ? `${c.player} cashed out for ${fmt(c.amount)}` : `${c.player} pays ${fmt(-c.amount)} for the cashout`,
+      null, null, hand.board.length ? 'showdown' : 'preflop'
     )
   }
 

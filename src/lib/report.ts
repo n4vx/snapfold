@@ -214,7 +214,7 @@ export function buildReport(hand: Hand, snaps: Snapshot[], reads?: OpponentReads
       : preflopRaises === 2 ? '3-bet pot'
       : '4-bet+ pot'
 
-  const fmtAmt = (n: number) => fmtUnits(n, hand.bb, hand.currency, hand.currency === '€' ? 'chips' : 'both')
+  const fmtAmt = (n: number) => fmtUnits(n, hand.bb, hand.currency, hand.currency === 'chips' ? 'both' : 'chips')
 
   /**
    * Opponents who are still in the hand at this point.

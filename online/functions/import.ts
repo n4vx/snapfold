@@ -82,7 +82,7 @@ import { requireAccount } from '../lib/account'
 import { afterResponse } from '../lib/afterResponse'
 import { GRADE_BUDGET_MS, gradePending } from '../lib/gradeRun'
 import { FRIEND_MAX_FILES, FRIEND_UPLOADS_PER_DAY, friendMaxBytes } from '../lib/limits'
-import { parseHandFile, parseHistoryDirs } from '../../server/parser.mjs'
+import { parseHandFile, parseHistoryDirs, parseTournamentSummary } from '../../server/parser.mjs'
 import { sourceKeyOf } from '../../server/analyze.mjs'
 import { accountsByHero, capReport, fitMostRecent, megabytes } from '../../src/lib/historyFiles'
 
@@ -294,13 +294,18 @@ async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final:
     texts = texts.filter(([key]) => keep.has(key))
   }
 
+  // Hands and results that could not be read, so the upload can say so.
+  let unread = 0
   const changed = texts.map(([key, text]) => {
     const name = key.slice(key.indexOf('/') + 1)
+    const summary = name.endsWith('_summary.txt')
+    const read = summary ? null : parseHandFile(text, name)
+    unread += read ? read.unread : parseTournamentSummary(text, name) ? 0 : 1
     return {
       file: key,
       text,
       sourceKey: sourceKeyOf(Buffer.from(text, 'utf8')),
-      hands: name.endsWith('_summary.txt') ? 0 : parseHandFile(text, name).hands.length,
+      hands: read?.hands.length ?? 0,
     }
   })
   for (const [key, text] of texts) stored[key] = text
@@ -322,6 +327,7 @@ async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final:
     hands: data.hands.length,
     tournaments: data.tournaments.length,
     duplicates: data.duplicates,
+    unread,
     ...(owner ? {} : { grading }),
     ...(cap ? { cap } : {}),
   })

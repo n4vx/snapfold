@@ -9,6 +9,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { NEWEST_HANDS } from '../lib/historyFiles'
 import type { Found } from '../lib/importer'
+import { SITE_NAME, SITES, type Site } from '../lib/site'
+import { saveSite } from './siteChoice'
 import { MAC_APP } from '../lib/sourceUrl'
 import '../styles/account.css'
 
@@ -45,7 +47,11 @@ const readable = (e: unknown) =>
     ? 'Your browser could not read that. Copy the folder to your Desktop and drop the copy, or right-click it, compress it, and drop the zip.'
     : String(e instanceof Error ? e.message : e)
 
-export default function Upload({ onOpen }: { onOpen: () => void }) {
+/** `site` preselects one. A new account has none, and picks it first: the way in differs. */
+export default function Upload({ onOpen, site: from }: { onOpen: () => void; site?: Site }) {
+  const [site, setSite] = useState<Site | null>(from ?? null)
+  /** Where the last upload came from: what "Open my hands" shows. Saved only then, or the coach would change site before the screen does. */
+  const [sent, setSent] = useState<Site | null>(null)
   const [phase, setPhase] = useState<Phase>('ready')
   const [note, setNote] = useState<string | null>(null)
   const [capNote, setCapNote] = useState<string | null>(null)
@@ -57,7 +63,7 @@ export default function Upload({ onOpen }: { onOpen: () => void }) {
   const folderInput = useRef<HTMLInputElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const phone = onPhone()
-  const offerApp = computer === 'mac' && window.location.hostname === MAC_APP.site
+  const offerApp = site === 'winamax' && computer === 'mac' && window.location.hostname === MAC_APP.site
 
   // A drop that misses the box would make the browser leave the page and open the file.
   useEffect(() => {
@@ -97,7 +103,11 @@ export default function Upload({ onOpen }: { onOpen: () => void }) {
         setNote(r.note === 'Already up to date.' ? 'Those hands are already uploaded.' : r.note ?? null)
         return
       }
-      setNote(`${r.sent} file${r.sent === 1 ? '' : 's'} sent.`)
+      setNote(
+        `${r.sent} file${r.sent === 1 ? '' : 's'} sent.` +
+          (r.unread ? ` ${r.unread} ${r.unread === 1 ? 'hand or result was' : 'hands or results were'} left out: only normal Hold'em is read (not Omaha or Short Deck), and GGPoker only in dollars.` : '')
+      )
+      setSent(r.site ?? null)
       setPhase('sent')
     } catch (e) {
       setPhase('failed')
@@ -157,8 +167,8 @@ export default function Upload({ onOpen }: { onOpen: () => void }) {
     return (
       <div className="acct-page">
         <p>
-          Uploading needs a computer. Winamax saves your hands on the Mac or PC you play on, so open{' '}
-          <b>{window.location.host}</b> there and log in with the same email. Once they are uploaded, you can read
+          Uploading needs a computer. On the Mac or PC you play on, open{' '}
+          <b>{window.location.host}</b> and log in with the same email. Once they are uploaded, you can read
           them here.
         </p>
       </div>
@@ -168,6 +178,15 @@ export default function Upload({ onOpen }: { onOpen: () => void }) {
   return (
     <div className="acct-page">
       {phase !== 'sent' && (
+        <div className={`up-sites${site ? '' : ' first'}`} role="group" aria-label="The site you play on">
+          {SITES.map(s => (
+            <button key={s} type="button" className={site === s ? 'on' : ''} aria-pressed={site === s} disabled={phase === 'sending'} onClick={() => setSite(s)}>
+              {SITE_NAME[s]}
+            </button>
+          ))}
+        </div>
+      )}
+      {phase !== 'sent' && site && (
         <>
           {offerApp && (
             <>
@@ -216,7 +235,7 @@ export default function Upload({ onOpen }: { onOpen: () => void }) {
             }}
           >
             <p className="up-title">
-              {phase === 'sending' ? 'Sending your hands…' : 'Drop your Winamax folder or a zip here'}
+              {phase === 'sending' ? 'Sending your hands…' : site === 'ggpoker' ? 'Drop your PokerCraft zip here' : 'Drop your Winamax folder or a zip here'}
             </p>
             <div className="up-buttons">
               <button className="btn" onClick={() => folderInput.current?.click()} disabled={phase === 'sending'}>
@@ -236,6 +255,18 @@ export default function Upload({ onOpen }: { onOpen: () => void }) {
             <input ref={fileInput} type="file" accept=".zip,.txt" multiple hidden onChange={e => picked(e.currentTarget)} />
           </div>
 
+          {site === 'ggpoker' ? (
+            <div className="up-steps">
+              <b>Where to find it</b>
+              <ol>
+                <li>Open GGPoker and click <b>PokerCraft</b>. Cash games are under <b>Hold'em</b>, tournaments under <b>My Tournaments</b>.</li>
+                <li>Choose the dates, click <b>Show</b> and scroll down to your games. Tick them, click the download icon and choose <b>Game Histories</b>.</li>
+                <li>For tournaments, choose <b>Game Summaries</b> too: they hold your results. Wait until the tournament no longer says <b>Running</b>.</li>
+                <li>Drag the zips into the box above.</li>
+              </ol>
+              <p className="small muted">GGPoker only keeps hands for a few months, so download them now and then.</p>
+            </div>
+          ) : (
           <div className="up-steps">
             <div className="up-steps-head">
               <b>Where to find it</b>
@@ -280,6 +311,7 @@ export default function Upload({ onOpen }: { onOpen: () => void }) {
             </p>
             <p className="small muted">Only Winamax hand histories are sent. Nothing else on your computer is read.</p>
           </div>
+          )}
         </>
       )}
       {note && phase === 'failed' && <p className="login-error" role="alert">{note}</p>}
@@ -306,7 +338,10 @@ export default function Upload({ onOpen }: { onOpen: () => void }) {
             </p>
           )}
           <div>
-            <button className="btn primary" onClick={onOpen}>
+            <button className="btn primary" onClick={() => {
+                if (sent) saveSite(sent)
+                onOpen()
+              }}>
               Open my hands
             </button>
           </div>

@@ -9,9 +9,16 @@ export interface VillainStat {
   pfr: number // %
 }
 
+/**
+ * GGPoker replaces every opponent's name with a code, and nobody has shown that a
+ * code means the same person tomorrow. Until that is known, no reads from there.
+ */
+const nameless = (h: Hand) => h.site === 'ggpoker'
+
 export function villainStats(hands: Hand[]): Map<string, VillainStat> {
   const raw = new Map<string, { hands: number; vpip: number; pfr: number }>()
   for (const h of hands) {
+    if (nameless(h)) continue
     const vpipSet = new Set<string>()
     const pfrSet = new Set<string>()
     for (const a of h.actions) {
@@ -93,6 +100,7 @@ export function villainRaises(hands: Hand[], name: string): VillainRaises {
   let dealt = 0
   const others: number[] = []
   for (const h of hands) {
+    if (nameless(h)) continue
     const seat = h.seats.find(s => s.name === name)
     if (!seat || !(h.bb > 0)) continue
     dealt++

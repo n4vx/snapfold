@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { HistoryData } from './lib/types'
+import { onSite, pickSite, siteOfHand, sitesIn, type Site } from './lib/site'
+import { savedSite, saveSite } from './components/siteChoice'
+import { showMoneyIn } from './lib/format'
 import { hrefFor, isSettings, navClick, parseHash, SETTINGS_HREF, screenKey, TABS, wantsCoachDock, type Tab } from './lib/nav'
 import { fetchHistory, LockedError, useAnalysisStatus } from './lib/api'
 import Front from './views/Front'
@@ -47,7 +50,14 @@ export default function App() {
     // Settings opened straight from its address has no tab under it: home.
     return bare || isSettings() ? { ...s, tab: savedHome() as Tab } : s
   }, [])
-  const [data, setData] = useState<HistoryData | null>(null)
+  /** Everything stored, whichever site it came from. Only the site filter below reads it. */
+  const [allSites, setData] = useState<HistoryData | null>(null)
+  const [wantedSite, setWantedSite] = useState(savedSite)
+  const site = useMemo(() => pickSite(allSites?.hands ?? [], wantedSite), [allSites, wantedSite])
+  /** One site's hands: past this line nothing knows there are two. See lib/site.ts. */
+  const data = useMemo(() => (allSites ? onSite(allSites, site) : null), [allSites, site])
+  showMoneyIn(site === 'ggpoker' ? '$' : '€')
+  const switchSite = setWantedSite as (s: Site) => void
   const [error, setError] = useState<string | null>(null)
   /**
    * The API said no, which since the app itself went public is the ordinary
@@ -361,23 +371,41 @@ export default function App() {
    * is briefly still showing the cash hand it had, and this would drag the app
    * straight back to Cash.
    */
-  useEffect(() => {
-    if (!data || !focus) return
-    const h = data.hands.find(x => x.id === focus.id)
-    if (h) setGame(gameOf(h))
-  }, [data, focus])
-
-  /**
-   * Failing that, settle on a game once there are hands to count.
-   *
-   * Only when nothing was asked for — a `?game=` in the address, a switch he
-   * clicked, or the hand rule above all win. Refreshing the history must never
-   * move him off the game he is reading, and this effect runs on every reload.
-   */
-  useEffect(() => {
-    if (game || !data || !data.hands.length) return
+  const [followed, setFollowed] = useState<typeof focus>(null)
+  const asked = useMemo(
+    () => (allSites && focus && focus !== followed ? allSites.hands.find(x => x.id === focus.id) ?? null : null),
+    [allSites, focus, followed]
+  )
+  const played = useMemo(() => new Set((data?.hands ?? []).map(gameOf)), [data])
+  // Decided while rendering, not in an effect: an effect runs after the views have
+  // already drawn the old site's game over the new site's hands, which are none.
+  // React throws that first pass away and starts again with these.
+  if (asked) {
+    // Once per request: hands arriving later must not undo a switch made since.
+    setFollowed(focus)
+    setGame(gameOf(asked))
+    setWantedSite(siteOfHand(asked))
+  } else if (data?.hands.length && !(game && played.has(game))) {
+    // Nothing was asked for, or a game this site has no hands of: the one played
+    // most. Never moves him off a game that is there, so a refresh changes nothing.
     setGame(busiestGame(data.hands))
-  }, [game, data])
+  }
+  useEffect(() => {
+    if (wantedSite) saveSite(wantedSite)
+  }, [wantedSite])
+
+  // Another tab switched site. The coach follows the cookie, so this page does too.
+  useEffect(() => {
+    const sync = () => {
+      if (!document.hidden) setWantedSite(savedSite())
+    }
+    document.addEventListener('visibilitychange', sync)
+    window.addEventListener('focus', sync)
+    return () => {
+      document.removeEventListener('visibilitychange', sync)
+      window.removeEventListener('focus', sync)
+    }
+  }, [])
 
   /** How much of each he has played, for the counts under the switch. */
   const gameTally = useMemo(
@@ -586,15 +614,15 @@ export default function App() {
    */
   const scopeOfHand = useCallback(
     (id: string): string => {
-      const h = data?.hands.find(x => x.id === id)
+      const h = allSites?.hands.find(x => x.id === id)
       if (!h || !h.tournamentName) return 'all'
       const entry = entriesIn(
-        data!.hands.filter(x => x.file === h.file),
-        data!.heroNames
+        allSites!.hands.filter(x => x.file === h.file),
+        allSites!.heroNames
       ).find(e => e.hands.some(x => x.id === id))
       return entry?.id ?? 'all'
     },
-    [data]
+    [allSites]
   )
 
   const openHandAnywhere = useCallback(
@@ -605,12 +633,15 @@ export default function App() {
       // coach is exactly the thing that names an expresso hand while he is
       // reading his tournaments. Landing on an empty replayer would read as the
       // hand having been lost rather than as the filter it is.
-      const h = data?.hands.find(x => x.id === id)
-      if (h) setGame(gameOf(h))
+      const h = allSites?.hands.find(x => x.id === id)
+      if (h) {
+        setGame(gameOf(h))
+        switchSite(siteOfHand(h))
+      }
       setScope(scopeOfHand(id))
       openHand(id, step)
     },
-    [openHand, data, scopeOfHand]
+    [openHand, allSites, scopeOfHand, switchSite]
   )
 
   /**
@@ -769,7 +800,7 @@ export default function App() {
     return (
       <div className="loading-screen">
         <div className="wordmark">SNAPFOLD</div>
-        <div>Reading your Winamax history…</div>
+        <div>Reading your hands…</div>
       </div>
     )
   }
@@ -954,6 +985,16 @@ export default function App() {
               refreshing,
               onRefresh: () => void reload(),
               hands: data.hands.length,
+              site,
+              sites: sitesIn(allSites?.hands ?? []),
+              onSite: s => {
+                switchSite(s)
+                setGame(null)
+                setScope('all')
+                setReportItem(null)
+                setReplayPos({ id: null, step: 0 })
+                setFocus(null)
+              },
             }}
           />
         )}

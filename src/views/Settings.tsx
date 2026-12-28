@@ -10,6 +10,7 @@ import { loadAccount, providerName, removeKey } from '../lib/account'
 import { useAccount } from '../lib/useAccount'
 import KeyForm from '../components/KeyForm'
 import Upload from '../components/Upload'
+import { SITE_NAME, type Site } from '../lib/site'
 import ReportBug from '../components/ReportBug'
 import { SOURCE_URL } from '../lib/sourceUrl'
 import MiniTable from '../components/MiniTable'
@@ -25,6 +26,10 @@ export interface HistoryControls {
   refreshing: boolean
   onRefresh: () => void
   hands: number
+  /** The poker site on screen, and the ones there are hands from. */
+  site: Site
+  sites: Site[]
+  onSite: (s: Site) => void
 }
 
 export default function Settings({ onOpenHands, history }: { onOpenHands: () => void; history?: HistoryControls }) {
@@ -231,7 +236,7 @@ export default function Settings({ onOpenHands, history }: { onOpenHands: () => 
             {history && (
               <>
                 <p>
-                  {history.hands.toLocaleString()} hands in your account.
+                  {history.hands.toLocaleString()} {SITE_NAME[history.site]} hands in your account.
                   {!history.hosted && ' New hands are picked up on their own; Refresh is for when you do not want to wait.'}
                 </p>
                 {!history.hosted && (
@@ -243,8 +248,30 @@ export default function Settings({ onOpenHands, history }: { onOpenHands: () => 
                 )}
               </>
             )}
+            {history && history.sites.length > 1 && (
+              <div className="st-motion st-dictation">
+                <div>
+                  <h4 id="st-site-label">Poker site</h4>
+                  <p>Reports, trends and the coach show one site at a time.</p>
+                </div>
+                <div className="st-seg" role="radiogroup" aria-labelledby="st-site-label">
+                  {history.sites.map(s => (
+                    <button
+                      key={s}
+                      type="button"
+                      role="radio"
+                      aria-checked={history.site === s}
+                      className={history.site === s ? 'on' : ''}
+                      onClick={() => history.onSite(s)}
+                    >
+                      {SITE_NAME[s]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <h4 className="st-sub">Upload hands</h4>
-            <Upload onOpen={onOpenHands} />
+            <Upload key={history?.site} onOpen={onOpenHands} site={history?.site} />
           </section>
         </div>
         {acct.status === 'ready' && (

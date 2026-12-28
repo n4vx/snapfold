@@ -11,7 +11,7 @@
 // written, a rule established — exists only in /tmp until it is pushed back to
 // storage, and /tmp goes away. So the memory is written up before the
 // response ends, and the request does not finish until that has happened.
-import { coachErrorStatus, persistCoach, serializeTree, withCoach } from '../../lib/coach'
+import { coachErrorStatus, persistCoach, serializeTree, withCoach, siteWanted } from '../../lib/coach'
 import { requireAccount, type Account } from '../../lib/account'
 import { recordCoachUsage } from '../../lib/adminStore'
 import { coachCostUsd } from '../../lib/aiCost'
@@ -33,7 +33,7 @@ export default async function handler(req: any, res: any) {
   if (use.kind === 'none') return res.status(409).json(NEEDS_KEY)
   const { dataId } = account
   const apiKey = use.kind === 'own' ? use.apiKey : null
-  return withCoach(dataId, () => turn(dataId, use, req, res)).catch((err: any) => {
+  return withCoach({ dataId, site: siteWanted(req) }, () => turn(dataId, use, req, res)).catch((err: any) => {
     const message = redactKey(String(err?.message ?? err), apiKey)
     if (!res.headersSent) return res.status(coachErrorStatus(err)).json({ error: message })
     if (!res.writableEnded) res.end()

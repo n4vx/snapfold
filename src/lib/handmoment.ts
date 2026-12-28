@@ -1,5 +1,6 @@
 // Shareable "hand moment" PNG — drawn directly on an offscreen canvas,
 // PokerCraft-style: hero cards big, board small, result line, table context.
+import { money } from './format'
 import type { Hand } from './types'
 import { fmtDate } from './format'
 
@@ -136,11 +137,11 @@ export function downloadHandMoment(hand: Hand, opts?: { net?: number }): void {
   // result line
   const resultY = 522
   if (opts?.net != null) {
-    const isCash = hand.currency === '€'
+    const isCash = hand.currency !== 'chips'
     const win = opts.net >= 0
     const sign = win ? '+' : '−'
     const abs = Math.abs(opts.net)
-    const label = isCash ? `${sign}${abs.toFixed(2)}€` : `${sign}${abs.toFixed(1)} bb`
+    const label = isCash ? `${sign}${money(abs, hand.currency)}` : `${sign}${abs.toFixed(1)} bb`
     ctx.fillStyle = win ? POS : NEG
     ctx.textAlign = 'center'
     ctx.font = `bold 46px ${MONO_FONT}`
@@ -154,9 +155,9 @@ export function downloadHandMoment(hand: Hand, opts?: { net?: number }): void {
   ctx.fillText(hand.tournamentName ?? hand.tableName, W / 2, resultY + 34)
 
   // blinds
-  const isCash = hand.currency === '€'
+  const isCash = hand.currency !== 'chips'
   const blindsLine = isCash
-    ? `Blinds ${hand.sb.toFixed(2)}/${hand.bb.toFixed(2)}€${hand.ante ? ` · ante ${hand.ante.toFixed(2)}€` : ''}`
+    ? `Blinds ${money(hand.sb, hand.currency)}/${money(hand.bb, hand.currency)}${hand.ante ? ` · ante ${money(hand.ante, hand.currency)}` : ''}`
     : `Blinds ${hand.sb.toLocaleString()}/${hand.bb.toLocaleString()}${hand.ante ? ` · ante ${hand.ante.toLocaleString()}` : ''}`
   ctx.fillStyle = INK_3
   ctx.font = `14px ${MONO_FONT}`

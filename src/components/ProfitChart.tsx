@@ -1,6 +1,6 @@
 // The money line: cumulative net over time, in whatever unit is selected.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { fmtMoney, fmtDate } from '../lib/format'
+import { fmtMoney, fmtDate, moneySign } from '../lib/format'
 
 export interface ChartPoint {
   t: string // ISO timestamp
@@ -88,7 +88,7 @@ export default function ProfitChart({ points, height = 240 }: Props) {
             <g key={v}>
               <line x1={PAD.l} x2={W - PAD.r} y1={y} y2={y} stroke="var(--border)" strokeWidth="1" />
               <text x={PAD.l - 8} y={y + 4} textAnchor="end" fontSize="11" fill="var(--ink-3)" fontFamily="var(--font-mono)">
-                {v >= 0 ? '' : '−'}{Math.abs(v)}€
+                {v >= 0 ? '' : '−'}{moneySign() === '$' ? `$${Math.abs(v)}` : `${Math.abs(v)}€`}
               </text>
             </g>
           )

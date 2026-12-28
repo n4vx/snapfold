@@ -94,11 +94,11 @@ export function buildCoachContext(input: {
   if (hand.tournamentName) fmtBits.push(`"${hand.tournamentName}"`)
   if (hand.buyIn) fmtBits.push(`buy-in ${hand.buyIn}`)
   if (hand.level != null) fmtBits.push(`level ${hand.level}`)
-  fmtBits.push(`blinds ${hand.sb}/${hand.bb}${hand.currency === '€' ? '€' : ''}`)
+  fmtBits.push(`blinds ${hand.sb}/${hand.bb}${hand.currency === 'chips' ? '' : hand.currency}`)
   if (hand.ante > 0) fmtBits.push(`ante ${hand.ante}`)
   fmtBits.push(`${hand.seats.length}/${hand.maxSeats} seated`)
   L.push('=== HAND ===')
-  L.push(`Format: ${fmtBits.join(' · ')} (1bb = ${hand.bb}${hand.currency === '€' ? '€' : ' chips'})`)
+  L.push(`Format: ${fmtBits.join(' · ')} (1bb = ${hand.bb}${hand.currency === 'chips' ? ' chips' : hand.currency})`)
 
   const heroSeat = hero ? hand.seats.find(s => s.name === hero) ?? null : null
   // Sitting-out seats are not opponents: counting their stack can make the
@@ -189,6 +189,12 @@ export function buildCoachContext(input: {
   if (hand.winners.length) {
     L.push(`result: ${hand.winners.map(w => `${w.player} wins ${bb(w.amount)}`).join(' · ')}`)
   }
+  if (hand.otherBoards?.length) {
+    L.push(`run more than once: the board above is the first; then ${hand.otherBoards.map(b => b.join(' ')).join(' | ')}. The pot was shared between the runs.`)
+  }
+  for (const c of hand.cashouts ?? []) {
+    L.push(c.amount >= 0 ? `${c.player} took the all-in cashout: received ${bb(c.amount)}` : `${c.player} had taken the all-in cashout: paid a ${bb(-c.amount)} fee out of the win`)
+  }
   const heroHand = hero ? handStats([hand], hero)[0] : undefined
   if (heroHand) L.push(`hero net this hand: ${signed(heroHand.netBB)}bb`)
 
@@ -200,7 +206,7 @@ export function buildCoachContext(input: {
       'opinion — say so rather than presenting it as solver output.'
   )
   // report.ts renders `facing` in the app's own display units; everything else here is bb
-  L.push('(amounts inside "faced:" are chips/€ as the app shows them — every other amount is bb)')
+  L.push(`(amounts inside "faced:" are chips/${hand.currency === '$' ? '$' : '€'} as the app shows them — every other amount is bb)`)
   if (!report.decisions.length) {
     L.push('(none — hero never acted, or hero is unknown)')
   }

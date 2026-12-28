@@ -1,4 +1,5 @@
 // App-wide display units (bb / chips / both), synced via localStorage.
+import type { Currency } from './types'
 import { useEffect, useState } from 'react'
 import { fmtAmount } from './format'
 
@@ -42,7 +43,7 @@ export function fmtBB(chips: number, bbSize: number): string {
 export function fmtUnits(
   chips: number,
   bbSize: number,
-  currency: 'chips' | '€',
+  currency: Currency,
   units: Units
 ): string {
   const chipsStr = fmtAmount(chips, currency)

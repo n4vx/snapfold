@@ -43,6 +43,8 @@ export async function computeLuck(hands: Hand[], hero: HeroRef): Promise<LuckSum
       const name = heroIn(h, aliases)
       return (
         !!name &&
+        // Cashed out: the room paid the odds, so there was no luck in it.
+        !h.cashouts?.some(c => c.player === name) &&
         h.bb > 0 &&
         h.totalPot != null &&
         h.showdown.length >= 2 &&

@@ -224,6 +224,7 @@ export function codeKeyOf() {
   }
   for (const extra of [
     path.join(ROOT, 'server', 'parser.mjs'),
+    path.join(ROOT, 'server', 'ggParser.mjs'),
     path.join(ROOT, 'public', 'preflop-equity.bin'),
   ]) {
     try {
@@ -339,6 +340,7 @@ export function keyFor(model = 'v1') {
   for (const u of unresolved) h.update(`unresolved:${u}`)
   for (const extra of [
     path.join(ROOT, 'server', 'parser.mjs'),
+    path.join(ROOT, 'server', 'ggParser.mjs'),
     path.join(ROOT, 'public', 'preflop-equity.bin'),
   ]) {
     try {

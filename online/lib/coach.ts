@@ -29,10 +29,13 @@
 // prevents is one person's journal saved into another's rows.
 import fs from 'node:fs'
 import path from 'node:path'
+import { AsyncLocalStorage } from 'node:async_hooks'
 
 import { listSolves, readPayload, readPayloadMeta, readSolve, solvesStamp } from './store'
 import { coachTreeStamp, loadTree, OWNER_DATA_ID, saveChanged, type CoachFiles, type DataId } from './store'
 import * as engineModule from './engine'
+import { readCookie } from './session'
+import { onSite, pickSite, SITE_COOKIE, type Site } from '../../src/lib/site'
 import { collectSolves, pollSolve, startSolve } from './solveRun'
 
 /**
@@ -106,6 +109,7 @@ async function switchAccount(): Promise<void> {
   heldStamp = null
   indexedTree = null
   cachedData = EMPTY_DATA()
+  perSite = { from: null, bySite: new Map() }
   cachedReports = {}
   heldAt = null
 }
@@ -472,7 +476,7 @@ async function coachModules() {
     // The hands and reports the coach reasons about: the same ones /api/data and
     // /api/analysis serve, so the coach and the screen cannot disagree.
     data.setDataSource({
-      getData: () => cachedData,
+      getData: () => shownData(),
       getReports: () => cachedReports,
       // His solves' summaries: each grades the decision it solved, the same
       // way the screen does (src/lib/solveVerdict.ts).
@@ -522,6 +526,22 @@ async function coachModules() {
     throw err
   })
   return wired
+}
+
+/**
+ * The site each request is looking at (src/lib/site.ts). Kept per request, not
+ * in a variable: two requests of one account overlap here, and switching site in
+ * one tab must not change the hands under an answer being written in another.
+ */
+const wantedSite = new AsyncLocalStorage<string | null>()
+export const siteWanted = (req: any): string | null => readCookie(req?.headers?.cookie ?? null, SITE_COOKIE)
+let perSite: { from: any; bySite: Map<Site, any> } = { from: null, bySite: new Map() }
+/** The held history, narrowed to that site. The same object until an upload, as the coach's caches expect. */
+function shownData() {
+  if (perSite.from !== cachedData) perSite = { from: cachedData, bySite: new Map() }
+  const site = pickSite(cachedData.hands, wantedSite.getStore())
+  if (!perSite.bySite.has(site)) perSite.bySite.set(site, onSite(cachedData, site))
+  return perSite.bySite.get(site)
 }
 
 const EMPTY_DATA = () => ({ hands: [], tournaments: [], heroNames: [] })
@@ -612,8 +632,8 @@ async function coachReady(dataId: DataId) {
  * the whole of `fn`, persisting included.
  */
 export function withCoach<T>(
-  dataId: DataId,
+  { dataId, site }: { dataId: DataId; site: string | null },
   fn: (mods: { data: any; memory: any }) => Promise<T>
 ): Promise<T> {
-  return withCoachAccount(dataId, async () => fn(await coachReady(dataId)))
+  return wantedSite.run(site, () => withCoachAccount(dataId, async () => fn(await coachReady(dataId))))
 }

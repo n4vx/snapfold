@@ -10,7 +10,7 @@
 // POST is the Quiz tab adding or removing a topic he typed. It lives here, not
 // in a file of its own, because the Hobby plan caps the app at twelve functions
 // and this one already reads the quiz state. Same shape as the local route.
-import { coachErrorStatus, persistCoach, serializeTree, withCoach } from '../../lib/coach'
+import { coachErrorStatus, persistCoach, serializeTree, withCoach, siteWanted } from '../../lib/coach'
 import { requireAccount } from '../../lib/account'
 
 export default async function handler(req: any, res: any) {
@@ -22,7 +22,7 @@ export default async function handler(req: any, res: any) {
       // The replayer's "correct this grade". Here for the same twelve-function
       // reason as the quiz topics; see editVerdict in server/coach/memory.mjs.
       if (action === 'verdict') {
-        const out = await withCoach(dataId, async ({ memory }) => {
+        const out = await withCoach({ dataId, site: siteWanted(req) }, async ({ memory }) => {
           const before = serializeTree(dataId)
           const result = memory.editVerdict(req.body)
           if (!result.error) await persistCoach(dataId, before)
@@ -32,7 +32,7 @@ export default async function handler(req: any, res: any) {
       }
       // "Mark reviewed" on the report's close calls; see editReviewed.
       if (action === 'reviewed') {
-        const out = await withCoach(dataId, async ({ memory }) => {
+        const out = await withCoach({ dataId, site: siteWanted(req) }, async ({ memory }) => {
           const before = serializeTree(dataId)
           const result = memory.editReviewed(req.body)
           if (!result.error) await persistCoach(dataId, before)
@@ -43,7 +43,7 @@ export default async function handler(req: any, res: any) {
       // His pick on a multiple-choice quiz question, marked by the app from the
       // stored answer; see answerQuizQuestion in server/coach/memory.mjs.
       if (action === 'quiz-answer') {
-        const out = await withCoach(dataId, async ({ memory }) => {
+        const out = await withCoach({ dataId, site: siteWanted(req) }, async ({ memory }) => {
           const before = serializeTree(dataId)
           const result = memory.answerQuizQuestion({ scope: req.body.scope, id: req.body.id, choice: req.body.choice })
           if (result.error) return result
@@ -61,7 +61,7 @@ export default async function handler(req: any, res: any) {
       if (action !== 'add-topic' && action !== 'remove-topic') {
         return res.status(400).json({ error: 'action must be add-topic or remove-topic.' })
       }
-      const out = await withCoach(dataId, async ({ memory }) => {
+      const out = await withCoach({ dataId, site: siteWanted(req) }, async ({ memory }) => {
         const before = serializeTree(dataId)
         let body: Record<string, unknown>
         if (action === 'add-topic') {
@@ -81,7 +81,7 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json(out)
     }
 
-    const notes = await withCoach(dataId, async ({ memory }) => {
+    const notes = await withCoach({ dataId, site: siteWanted(req) }, async ({ memory }) => {
       const sessions: Record<string, string> = {}
       for (const id of memory.listSessionReviews()) sessions[id] = memory.readSessionReview(id)
       return {

@@ -4,6 +4,9 @@
 // so "what a Hand is" cannot drift between them. server/parser.mjs is the only
 // thing that constructs these; it is JavaScript, so this file is the contract it
 // is held to rather than a type it satisfies.
+/** What a hand is counted in: chips at a tournament, the room's money at a cash table. */
+export type Currency = 'chips' | '€' | '$'
+
 export type Street = 'blinds' | 'preflop' | 'flop' | 'turn' | 'river' | 'showdown'
 
 export interface HandAction {
@@ -42,7 +45,7 @@ export interface Hand {
   ante: number
   sb: number
   bb: number
-  currency: 'chips' | '€'
+  currency: Currency
   timestamp: string
   tableName: string
   maxSeats: number
@@ -66,6 +69,14 @@ export interface Hand {
   escapePot?: number
   /** Cash only: the room's name for the format — `ESCAPE`, `CashGame`. */
   cashVariant?: string | null
+  /** GGPoker only: the room's tournament number, which pairs hands with their result. */
+  tournamentId?: string | null
+  /** GGPoker only: uncalled bets handed back. Not winnings, and not in totalPot. */
+  returned?: { player: string; amount: number }[]
+  /** GGPoker only: all-in insurance. Money received, or (negative) the fee paid out of a win. */
+  cashouts?: { player: string; amount: number }[]
+  /** GGPoker only: the second and third boards of a hand run more than once. `board` is the first. */
+  otherBoards?: string[][]
 }
 
 /**
@@ -92,6 +103,8 @@ export interface TournamentSummaryEntry {
 
 export interface TournamentSummary {
   file: string
+  /** Absent on Winamax's. */
+  site?: string
   name: string
   tournamentId: string | null
   player: string | null

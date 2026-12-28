@@ -3,7 +3,7 @@
 // GET and DELETE share a file because Vercel routes by path, not by method — the
 // local server registers them separately on the same path and this is the same
 // thing spelled for a different router.
-import { persistCoach, serializeTree, coachErrorStatus, withCoach } from '../../lib/coach'
+import { persistCoach, serializeTree, coachErrorStatus, withCoach, siteWanted } from '../../lib/coach'
 import { requireAccount } from '../../lib/account'
 
 /**
@@ -30,7 +30,7 @@ export default async function handler(req: any, res: any) {
     if (method === 'DELETE') {
       const scope = String(url.searchParams.get('scope') || req.body?.scope || '')
       if (!scope) return res.status(400).json({ error: 'scope is required.' })
-      const gone = await withCoach(dataId, async ({ memory }) => {
+      const gone = await withCoach({ dataId, site: siteWanted(req) }, async ({ memory }) => {
         const before = serializeTree(dataId)
         const deleted = memory.deleteThread(scope)
         // Delete has to mean gone, so the memory goes back up before answering —
@@ -42,7 +42,7 @@ export default async function handler(req: any, res: any) {
     }
 
     const scope = String(url.searchParams.get('scope') || 'global')
-    const messages = await withCoach(dataId, async ({ data, memory }) => {
+    const messages = await withCoach({ dataId, site: siteWanted(req) }, async ({ data, memory }) => {
       const before = serializeTree(dataId)
       // Described on the way out, so the hands an answer opened arrive as links
       // he can read — see describeThread in server/coach/data.mjs.

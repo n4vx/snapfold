@@ -5,8 +5,9 @@
 // re-read it on every refresh; browsers refuse the folder Winamax keeps its hands
 // in, so that never worked for most people. The Mac app (mac/) is that job now.
 
-import { heroInText, pairOf } from './historyFiles'
+import { GG_FOLDER, ggKey, heroInText, pairOf } from './historyFiles'
 import { errorSaid } from './errorSaid'
+import type { Site } from './site'
 
 export interface ImportResult {
   scanned: number
@@ -14,6 +15,10 @@ export interface ImportResult {
   hands?: number
   tournaments?: number
   note?: string
+  /** The site the sent files came from; GGPoker when there were both. */
+  site?: Site
+  /** Hands or results in those files that the server could not read. */
+  unread?: number
   /** Set when the account's size limit left files out: the server's own sentence. */
   capNote?: string
 }
@@ -39,7 +44,7 @@ const fromFile = (file: File, trail: string[]): Found => ({
 
 /** More than any Winamax folder holds: someone dropped their whole disk. */
 const MAX_FILES = 100_000
-const TOO_MANY = 'That folder is far bigger than a Winamax folder. Drop only the one with your Winamax name.'
+const TOO_MANY = 'That folder is far too big. Drop only the folder with your hands.'
 
 /**
  * Which account a file belongs to, from the folders above it.
@@ -89,6 +94,11 @@ export async function nameFiles(
   const bare: { f: Found; hero: string | null; dir: string; pair: string }[] = []
   let skipped = 0
   for (const f of found) {
+    const gg = /^GG\d{8}/.test(f.name) ? ggKey(f.name, await f.head()) : null
+    if (gg) {
+      if (!files[gg] || files[gg].size < f.size) files[gg] = f
+      continue
+    }
     const account = accountFor(f.trail)
     if (account) {
       put(account, f)
@@ -195,7 +205,7 @@ export async function sendFiles(found: Found[]): Promise<ImportResult> {
       sent: 0,
       note: skipped
         ? 'Those files do not say which player they belong to. Drop the folder with your Winamax name instead.'
-        : 'No Winamax hand histories found there.',
+        : 'No Winamax or GGPoker hands found there.',
     }
   }
 
@@ -214,6 +224,7 @@ export async function sendFiles(found: Found[]): Promise<ImportResult> {
   // enough that a normal night is one round trip.
   const LIMIT = 3_000_000
   let sent = 0
+  let unread = 0
   let last: any = null
   let batch: Record<string, string> = {}
   let bytes = 0
@@ -223,6 +234,7 @@ export async function sendFiles(found: Found[]): Promise<ImportResult> {
     if (answer.cap) capNote = answer.cap.note
     sent += Object.keys(batch).length - (answer.cap?.leftOut ?? 0)
     if (answer.hands != null) last = answer
+    unread += answer.unread ?? 0
     batch = {}
     bytes = 0
   }
@@ -239,6 +251,8 @@ export async function sendFiles(found: Found[]): Promise<ImportResult> {
     sent,
     hands: last?.hands,
     tournaments: last?.tournaments,
+    unread,
+    site: need.some(k => k.startsWith(`${GG_FOLDER}/`)) ? 'ggpoker' : 'winamax',
     capNote,
   }
 }

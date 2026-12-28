@@ -469,7 +469,8 @@ export async function sessions({ kind = null } = {}) {
 export async function sessionById(id) {
   const all = await sessions()
   if (!id) return all[0] ?? null
-  return all.find(s => s.id === id) ?? all.find(s => s.id.startsWith(String(id))) ?? null
+  // `2026-12-28|cash` is a Winamax night, never the GGPoker one of that date.
+  return all.find(s => s.id === id) ?? all.find(s => s.id.startsWith(String(id)) && s.id !== `${id}|gg`) ?? null
 }
 
 /** Hero's hands only, most recent last — the window every metric is read over. */

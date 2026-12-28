@@ -25,6 +25,16 @@
 }
 .up-box.over { border-color: var(--gold); background: var(--active); }
 .acct-page .up-title { font: 700 18px var(--font-display); letter-spacing: -0.4px; color: var(--ink); margin: 0; }
+.up-sites { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.acct-page .up-sites button {
+  margin: 0; padding: 12px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface-solid);
+  color: var(--ink-2); font: 650 15px var(--font-display); cursor: pointer;
+}
+.up-sites.first { width: min(520px, 86vw); margin: 0 auto; }
+.acct-page .up-sites.first button { padding: 30px 12px; font-size: 19px; }
+.acct-page .up-sites button:hover { color: var(--ink); border-color: var(--gold); }
+.acct-page .up-sites button.on { color: var(--ink); border-color: var(--gold); background: var(--active); }
+.acct-page .up-sites button:focus-visible { outline: 2px solid var(--accent-edge); outline-offset: 2px; }
 .up-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .up-app {
   display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px; text-align: left;

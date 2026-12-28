@@ -45,8 +45,26 @@ export function accountsByHero(stored: Record<string, string>): Record<string, s
 /** A tournament's hands and its summary are one thing: `x.txt` and `x_summary.txt`. */
 export const pairOf = (key: string) => key.replace(/(?:_summary)?\.txt$/, '')
 
-/** The YYYYMMDD a Winamax file name starts with; '' (oldest) when it has none. */
-const dayOf = (key: string) => /^\d{8}/.exec(key.slice(key.indexOf('/') + 1))?.[0] ?? ''
+/** The YYYYMMDD a file name starts with (GGPoker puts "GG" before it); '' (oldest) when it has none. */
+const dayOf = (key: string) => /^(?:GG)?(\d{8})/.exec(key.slice(key.indexOf('/') + 1))?.[1] ?? ''
+
+/**
+ * The name a GGPoker file is stored under, or null when the text is not one.
+ *
+ * One folder for all of them: every player is "Hero" there, so the text cannot
+ * say whose it is. A result file takes the `_summary.txt` ending that Winamax
+ * uses and the server tells the two kinds apart by. A browser's " (1)" is left
+ * on: it may be a different game started in the same minute, and the same hands
+ * under two names are counted once anyway, by hand id.
+ */
+export function ggKey(name: string, head: string): string | null {
+  const text = head.replace(/^\uFEFF/, '').trimStart()
+  const stem = name.replace(/\.txt$/i, '').replace(/_summary$/, '')
+  if (/^Poker Hand #[A-Z]{2}\d/.test(text)) return `${GG_FOLDER}/${stem}.txt`
+  if (/^Tournament #\d+, /.test(text)) return `${GG_FOLDER}/${stem}_summary.txt`
+  return null
+}
+export const GG_FOLDER = 'ggpoker'
 
 /** Newest first by the date in the file name; two of one day in a fixed order. */
 export const newestFirst = (a: string, b: string) => dayOf(b).localeCompare(dayOf(a)) || (a < b ? 1 : a > b ? -1 : 0)

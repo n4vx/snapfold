@@ -1,15 +1,16 @@
-// Winamax hand-history parser (tournaments, Expresso, cash games).
+// Winamax hand-history parser (tournaments, Expresso, cash games). A GGPoker file
+// is recognised here and read by ggParser.mjs.
 // Produces plain JSON consumed by the frontend.
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { isGgHands, isGgSummary, pairGgTournaments, parseGgHands, parseGgSummary } from './ggParser.mjs'
+
 /**
  * Which room these hands came from.
  *
- * Only one so far, and this parser only understands that one. It is written down
- * anyway because a hand id is only unique *within* a room, and the day a second
- * room's export arrives is the day that stops being a detail — better a constant
- * nobody had to think about than a migration nobody planned.
+ * A hand id is only unique *within* a room, so the room is part of it. GGPoker's
+ * pair of these is in ggParser.mjs.
  */
 export const SITE = 'winamax'
 /** Short form, because it goes in front of every hand id. */
@@ -239,6 +240,7 @@ export function splitHands(text) {
 }
 
 export function parseHandFile(text, file) {
+  if (isGgHands(text)) return parseGgHands(text, file)
   const blocks = splitHands(text)
   const hands = []
   let heroName = null
@@ -253,7 +255,8 @@ export function parseHandFile(text, file) {
       // skip malformed block
     }
   })
-  return { hands, heroName }
+  // Winamax hands that do not parse have always been skipped without a count.
+  return { hands, heroName, unread: 0 }
 }
 
 /**
@@ -332,6 +335,7 @@ function parseSummaryBlock(text, life) {
  * that grades a run — the report, the night table, the coach — does.
  */
 export function parseTournamentSummary(text, file) {
+  if (isGgSummary(text)) return parseGgSummary(text, file)
   const blocks = splitSummaries(text)
   if (!blocks.length) return null
   const head = blocks[0]
@@ -393,7 +397,7 @@ const historySince = () => (process.env.HISTORY_SINCE || '').trim()
 export function withinHistoryWindow(name) {
   const since = historySince()
   if (!since) return true
-  const m = /^(\d{8})/.exec(name)
+  const m = /^(?:GG)?(\d{8})/.exec(name)
   return !m || m[1] >= since
 }
 
@@ -503,6 +507,7 @@ export function parseHistoryDirs(dirs) {
   const hands = [...byId.values()]
   hands.sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''))
   joinPastMidnight(hands, tournaments)
+  pairGgTournaments(hands, tournaments)
   tournaments.sort((a, b) => (a.started || '').localeCompare(b.started || ''))
   const heroNames = [...heroLastSeen]
     .sort((a, b) => b[1].localeCompare(a[1]))

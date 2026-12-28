@@ -12,7 +12,7 @@ import { streamText, stepCountIs } from 'ai'
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createDeepSeek } from '@ai-sdk/deepseek'
 
-import { FORMAT_NOTE, TOOLS, WRITE_TOOLS, quizLessonFor, toolEvents } from './tools.mjs'
+import { formatNotes, TOOLS, WRITE_TOOLS, quizLessonFor, toolEvents } from './tools.mjs'
 import { annotateMemory, describeHandCalls, engine } from './data.mjs'
 import { appendThread, quizDue, readFocus, readPersona, readQuiz, readThread, renderEstablished, renderQuizMap } from './memory.mjs'
 import { around, findQuoted } from './search.mjs'
@@ -206,7 +206,7 @@ async function promptParts(scope, viewing = null, message = '') {
   fixed.push(
     `# The games he plays\n\n` +
       `Every hand is graded against one of four pools, and they play differently:\n\n` +
-      Object.entries(FORMAT_NOTE)
+      Object.entries(formatNotes())
         .map(([key, note]) => `- **${key}** — ${note}`)
         .join('\n')
   )

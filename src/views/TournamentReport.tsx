@@ -7,11 +7,12 @@
 // to read at a glance, and one score blending them says neither. Every figure
 // comes from the engine as before; the grading pipeline lives in
 // report/useGradedRows.ts, shared with the Close calls review.
+import type { Currency } from '../lib/types'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { HistoryData } from '../lib/types'
 import { computeLuck, type LuckSummary } from '../lib/luck'
 import { handStats } from '../lib/stats'
-import { fmtMoney, fmtPct, fmtDate } from '../lib/format'
+import { fmtMoney, fmtPct, fmtDate, money } from '../lib/format'
 import { navClick } from '../lib/nav'
 import { useSolvesError, useVerdictsError } from '../lib/api'
 import { useUnits, fmtUnits } from '../lib/units'
@@ -158,8 +159,8 @@ export default function TournamentReport({
           },
           {
             label: 'Payout',
-            value: `${(run.winnings + run.bounty).toFixed(2)}€`,
-            title: run.bounty ? `${run.winnings.toFixed(2)}€ prize + ${run.bounty.toFixed(2)}€ bounties` : undefined,
+            value: `${money((run.winnings + run.bounty))}`,
+            title: run.bounty ? `${money(run.winnings)} prize + ${money(run.bounty)} bounties` : undefined,
           },
           { label: 'Net result', value: fmtMoney(run.net), className: run.net >= 0 ? 'pos' : 'neg' },
         ]
@@ -209,15 +210,15 @@ export default function TournamentReport({
     [rows, lens, stars]
   )
 
-  const amount = (chips: number, h: { bb: number; currency: 'chips' | '€' }) => fmtUnits(chips, h.bb, h.currency, units)
-  const signedAmount = (chips: number, h: { bb: number; currency: 'chips' | '€' }) =>
+  const amount = (chips: number, h: { bb: number; currency: Currency }) => fmtUnits(chips, h.bb, h.currency, units)
+  const signedAmount = (chips: number, h: { bb: number; currency: Currency }) =>
     `${chips >= 0 ? '+' : '−'}${amount(Math.abs(chips), h)}`
 
   const meta = (
     <Dots
       items={[
         first ? fmtDate(first.timestamp) : null,
-        !isCash && run ? `${run.buyInTotal.toFixed(2)}€ buy-in` : null,
+        !isCash && run ? `${money(run.buyInTotal)} buy-in` : null,
         !isCash && !run ? 'no summary for this entry yet' : null,
         first ? `${first.maxSeats}-max` : null,
         first && last ? `Hands #${first.index + 1}–${last.index + 1}` : null,
