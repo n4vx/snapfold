@@ -73,6 +73,9 @@ wrong in a way that did not throw, and the header says which:
   the app's grade beside it, and cannot overrule a solve.
 - `blindRaise.test.mjs` — a preflop raise from the blinds was charged the blind twice,
   so the result shown was one blind below what the replayer did to the stack.
+- `firstToAct.test.mjs` — first to act before the flop, the pot was 0 and nothing was
+  to call: the blinds were not in yet. And heads-up the small blind has the button, so
+  "complete or fold" does not judge it. Grading 1.2.
 - `emailLogin.test.mjs` — the emailed-code login: a code works only in the
   browser that asked for it, a stranger's guesses never burn his, and the lock
   reads the path the router serves. `/%61pi/data` once walked past it.

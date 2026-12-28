@@ -491,6 +491,11 @@ export function buildReport(hand: Hand, snaps: Snapshot[], reads?: OpponentReads
           postflopAdvice({ ...input, equityVsRandom, foldEquity: fe ?? null }, made, outs >= 8)
         advice = postflopAdvice(input, made, outs >= 8)
       }
+      // Limping the button heads-up is a normal play, and the raise-or-fold chart
+      // has no opinion on it: a close call, never a mistake.
+      const headsUpLimp =
+        s.street === 'preflop' && input.unopened && tableSeats === 2 && heroPosition === 'SB' &&
+        s.action.type === 'call' && !s.action.allIn
       // Everything grades through Solution. Heuristic sources carry no EV, so
       // gradeAction can't rank them — those keep the existing chart judgement,
       // leaving today's verdicts untouched. The moment a source produces EV
@@ -536,7 +541,7 @@ export function buildReport(hand: Hand, snaps: Snapshot[], reads?: OpponentReads
         : grade.graded
         ? grade.verdict
         : capVerdict(
-            judgeDecision(advice.tone, s.action.type, !!s.action.allIn),
+            headsUpLimp ? 'debatable' : judgeDecision(advice.tone, s.action.type, !!s.action.allIn),
             solution.source
           )
 

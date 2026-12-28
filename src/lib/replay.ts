@@ -235,13 +235,19 @@ export function buildReplay(hand: Hand): Snapshot[] {
     return s
   }
 
-  snap(`Hand dealt — ${hand.heroName ?? 'hero'} has ${hand.heroCards?.join(' ') ?? '??'}`, null, null, 'preflop')
+  // Taken once the antes and blinds are in, not before: this is the state the first
+  // player to act decides from. It used to be taken with nothing posted, so whoever
+  // opened the action saw a pot of 0 and nothing to call. Still step 0, and the posts
+  // still get no step of their own: stored reports, solves and links name steps.
+  const dealSnap = () =>
+    snap(`Hand dealt — ${hand.heroName ?? 'hero'} has ${hand.heroCards?.join(' ') ?? '??'}`, null, null, 'preflop')
 
   const collectStreet = () => {
     for (const p of Object.keys(bets)) { pot += bets[p]; delete bets[p] }
   }
 
   for (const a of hand.actions) {
+    if (!snaps.length && a.type !== 'ante' && a.type !== 'sb' && a.type !== 'bb') dealSnap()
     const actionStreet = a.street === 'blinds' ? 'preflop' : a.street
     if (actionStreet !== currentStreet && a.street !== 'blinds') {
       if (currentStreet !== 'blinds') {
@@ -301,6 +307,7 @@ export function buildReplay(hand: Hand): Snapshot[] {
       }
     }
   }
+  if (!snaps.length) dealSnap() // nobody acted: everyone but the big blind was absent
   collectStreet()
 
   // An uncalled bet goes back before the pot is won: it was never at risk.

@@ -27,7 +27,7 @@
 // A report with no stamp was graded before versions existed: that is 1.0.
 
 /** The rules hands are graded with today. */
-export const GRADING_VERSION = '1.1'
+export const GRADING_VERSION = '1.2'
 
 /** What a report with no stamp was graded with. */
 export const FIRST_GRADING = '1.0'
@@ -36,6 +36,7 @@ export const FIRST_GRADING = '1.0'
 export const GRADING_CHANGES: { version: string; note: string }[] = [
   { version: '1.0', note: 'Grading as it stood on 20 December 2026.' },
   { version: '1.1', note: 'A free check in the big blind after limps is good, not debatable (raise only with JJ+, AQs+, AKo).' },
+  { version: '1.2', note: 'First to act before the flop, the pot and the price count the blinds and antes. Heads-up, just calling from the small blind is debatable, not a mistake.' },
 ]
 
 /** The version a stored report was graded with. */

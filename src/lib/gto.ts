@@ -234,6 +234,9 @@ export interface Advice {
   tone: 'push' | 'raise' | 'call' | 'check' | 'fold' | 'mixed'
 }
 
+/** Why a heads-up limp is never called a mistake (buildReport holds the verdict to it). */
+const HEADS_UP_LIMP = 'Heads-up you act last after the flop, so just calling is a normal play here too.'
+
 export function preflopAdvice(a: AdviceInput): Advice {
   const label = comboLabel(a.hole[0], a.hole[1])
   const detail: string[] = []
@@ -248,7 +251,12 @@ export function preflopAdvice(a: AdviceInput): Advice {
   // It is a real judgement call — the price is excellent, the cost is playing the
   // whole hand out of position — so it grades as one instead of pretending either
   // choice is clearly right.
-  if (pos === 'SB' && a.unopened && a.toCall > 0 && a.toCall < a.bbSize) {
+  //
+  // Not heads-up. There the small blind has the button and acts LAST after the
+  // flop, so the argument above is backwards: it is the best seat at the table,
+  // and folding or raising from it is judged on the charts below.
+  const headsUp = pos === 'SB' && a.tableSeats === 2
+  if (pos === 'SB' && !headsUp && a.unopened && a.toCall > 0 && a.toCall < a.bbSize) {
     const price = a.toCall > 0 ? (a.pot + a.toCall) / a.toCall : 0
     detail.push(
       `Completing costs ${amountToken(a.toCall)} to see a flop at ${price.toFixed(1)}:1 — cheap enough that almost any hand is getting a price.`
@@ -264,6 +272,7 @@ export function preflopAdvice(a: AdviceInput): Advice {
   }
 
   if (pos && pos !== 'BB' && a.unopened) {
+    if (headsUp) detail.push(HEADS_UP_LIMP)
     if (a.isTournament && a.effectiveBB <= 15) {
       const push = pushRangeFor(pos, a.effectiveBB, a.tableSeats)
       if (push) {
