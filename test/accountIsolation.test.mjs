@@ -25,6 +25,7 @@ import zlib from 'node:zlib'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { bundleFunctions } from '../scripts/build-functions.mjs'
+import { sourceKeyOf } from '../server/analyze.mjs'
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const SRC = path.join(ROOT, 'online', 'functions')
@@ -67,6 +68,14 @@ export async function readPayloadGzip(id, name) { const p = touch('readPayloadGz
 export async function readPayloadMeta(id, name) { const p = touch('readPayloadMeta', id).payloads[name]; return p ? p.meta : null }
 export async function savePayload(id, name, gzipped, meta = {}) { const d = touch('savePayload', id); await io(); d.payloads[name] = { gz: gzipped, meta } }
 
+// A file graded in parts is the pieces in d.parts; a whole one is its row in d.graded.
+const partSets = (d, model) => {
+  const by = {}
+  for (const p of Object.values(d.parts ?? {})) if (p.model === model) (by[p.file] ??= []).push(p)
+  return Object.entries(by).map(([file, ps]) => ({
+    file, pieces: ps, split: ps, complete: ps.length === ps[0].parts, hands: Object.assign({}, ...ps.map(p => p.hands)),
+  }))
+}
 const setOf = (file, r) => ({
   file,
   pieces: [{ file, part: 0, parts: 1, sourceKey: r.sourceKey, codeKey: r.codeKey, version: r.version, failed: r.failed, gradedAt: r.gradedAt }],
@@ -74,17 +83,19 @@ const setOf = (file, r) => ({
   split: [],
 })
 export async function listGraded(id, model) {
-  return Object.entries(touch('listGraded', id).graded).filter(([k]) => k.startsWith(model + '|')).map(([k, r]) => setOf(k.slice(model.length + 1), r))
+  const d = touch('listGraded', id)
+  return [...Object.entries(d.graded).filter(([k]) => k.startsWith(model + '|')).map(([k, r]) => setOf(k.slice(model.length + 1), r)), ...partSets(d, model)]
 }
 export async function readGraded(id, model, file) {
   const r = touch('readGraded', id).graded[model + '|' + file]
   return r ? { ...setOf(file, r), hands: r.hands } : null
 }
 export async function readAllGraded(id, model) {
-  return Object.entries(touch('readAllGraded', id).graded).filter(([k]) => k.startsWith(model + '|')).map(([k, r]) => ({ ...setOf(k.slice(model.length + 1), r), hands: r.hands }))
+  const d = touch('readAllGraded', id)
+  return [...Object.entries(d.graded).filter(([k]) => k.startsWith(model + '|')).map(([k, r]) => ({ ...setOf(k.slice(model.length + 1), r), hands: r.hands })), ...partSets(d, model)]
 }
 export async function saveGraded(id, model, file, g) { touch('saveGraded', id).graded[model + '|' + file] = { ...g, gradedAt: new Date().toISOString() } }
-export async function saveGradedPart() { throw new Error('no parts here') }
+export async function saveGradedPart(id, model, file, part, parts, g) { (touch('saveGradedPart', id).parts ??= {})[[model, file, part].join('|')] = { model, file, part, parts, ...g, gradedAt: new Date().toISOString() } }
 export async function startJob(id, model, file, part, parts, startedAt) {
   touch('startJob', id).jobs[[model, file, part, parts].join('|')] = { model, file, part, parts, state: 'running', startedAt, finishedAt: null, error: null, hands: null, failed: null, ms: null, slowest: null }
 }
@@ -147,11 +158,14 @@ export const GRADING_KEY = 'k1'
 export const GRADING_KEYS = { v1: 'k1', v2: 'k2' }
 export const ANALYSIS_VERSION = 8
 export const isFresh = (f, sourceKey, codeKey) => !!f && f.version === 8 && f.sourceKey === sourceKey && f.codeKey === codeKey
-export const gradeHistoryText = async (text, name) => {
+export const gradeHistoryText = async (text, name, model, split) => {
   const W = globalThis.__world
-  W.graded.push(name)
+  const what = split ? name + '#' + split.part + '/' + split.parts : name
+  W.graded.push(what)
+  W.clock += W.gradeMs
+  if (W.broken?.(name)) throw new Error('broken file')
   if (W.gradeGate) await W.gradeGate
-  return { reports: { ['graded:' + name]: { decisions: [] } }, parsed: 1, from: 0, to: 1, errors: [], slowest: [] }
+  return { reports: { ['graded:' + what]: { decisions: [] } }, parsed: 1, from: 0, to: 1, errors: [], slowest: [] }
 }
 `
 
@@ -242,6 +256,8 @@ function world() {
     leases: {},
     graded: [],
     gradeGate: null,
+    clock: 0, // how far the pretend time has moved on, by gradeMs per grading
+    gradeMs: 0,
     userLookups: 0,
     users: [
       { id: 7, email: 'him@example.com', dataId: 'me' },
@@ -728,6 +744,169 @@ test('a manifest that needs nothing starts grading at most once in ten minutes',
   }
   assert.equal(W.after.length, 1)
   await Promise.all(W.after)
+})
+
+// ── grading a new account by itself ────────────────────────────────────────────
+//
+// Shortest files first meant a new player's latest session was graded last, and
+// a run that was out of time simply stopped until the next upload.
+
+/** A stored file of `hands` hands, `day` days into October 2026. */
+const stored = (day, hands, name = 'PLAY') => {
+  const file = `pal/${20261000 + day}_${name}(${day})_real_holdem_no-limit.txt`
+  const text = 'text of ' + file
+  return { file, text, sourceKey: sourceKeyOf(Buffer.from(text)), hands }
+}
+const bare = f => f.file.slice(4)
+
+/**
+ * The friend's account holding these files, a clock that only grading moves,
+ * and the site's own address wired to the real /api/grade function.
+ */
+async function gradingWorld(files, run, { gradeMs = 0, answer = null } = {}) {
+  const W = world()
+  W.db.u5 = { payloads: {}, coach: {}, history: Object.fromEntries(files.map(f => [f.file, f])), graded: {}, jobs: {}, v: 1 }
+  W.gradeMs = gradeMs
+  W.asked = []
+  const { fetch } = globalThis
+  const { now } = Date
+  const { error } = console
+  W.errors = []
+  Date.now = () => now() + W.clock
+  console.error = (...a) => W.errors.push(a.join(' '))
+  process.env.SNAPFOLD_URL = 'https://site.test'
+  globalThis.fetch = async (url, init) => {
+    W.asked.push({ url, init, leased: !!W.leases['u5|grade'] })
+    if (answer) return answer()
+    const cookie = init.headers.cookie.replace('snapfold_session=', '')
+    const res = await call('grade', { cookie, method: init.method, body: JSON.parse(init.body) })
+    return { status: res.statusCode }
+  }
+  /** Start grading the way an upload's last, empty batch does, and wait for every run after it. */
+  W.start = async () => {
+    const from = W.after.length
+    await post({ files: {}, final: true })
+    for (let i = from; i < W.after.length; i++) await W.after[i]
+    return Promise.all(W.after.slice(from))
+  }
+  try {
+    await run(W)
+  } finally {
+    globalThis.fetch = fetch
+    Date.now = now
+    console.error = error
+    delete process.env.SNAPFOLD_URL
+  }
+}
+const progress = async (creds = { cookie: FRIEND }) => bodyOf(await call('grade', { ...creds, method: 'POST', body: { action: 'progress', model: 'v2' } }))
+
+test('the newest session is graded first, however long it is', async () => {
+  const files = [stored(3, 5), stored(20, 25), stored(11, 1)]
+  await gradingWorld(files, async W => {
+    await W.start()
+    assert.deepEqual(W.graded, [files[1], files[2], files[0]].map(bare))
+  })
+})
+
+test('only the newest 1,000 hands are graded, in whole files, and the progress ends there', async () => {
+  // 30 hands a day: 34 days make 1,020, and the oldest six are outside.
+  const files = Array.from({ length: 40 }, (_, i) => stored(i + 1, 30))
+  await gradingWorld(files, async W => {
+    assert.deepEqual(await progress(), { handsTotal: 1020, handsDone: 0, handsFailed: 0, handsRemaining: 1020 })
+    await W.start()
+    assert.deepEqual(W.graded, files.slice(6).reverse().map(bare))
+    assert.deepEqual(await progress(), { handsTotal: 1020, handsDone: 1020, handsFailed: 0, handsRemaining: 0 })
+    assert.equal(W.asked.length, 0, 'finished in time, so nothing carries on')
+
+    // A session played later is always inside, and what was graded stays graded.
+    const tonight = stored(60, 12, 'TONIGHT')
+    W.db.u5.history[tonight.file] = tonight
+    W.graded.length = 0
+    await W.start()
+    assert.deepEqual(W.graded, [bare(tonight)])
+    assert.equal(Object.keys(W.db.u5.graded).length, 35)
+    assert.equal((await progress()).handsRemaining, 0)
+  })
+})
+
+test('out of time, the server carries on by itself until the hands are graded', async () => {
+  const files = Array.from({ length: 10 }, (_, i) => stored(i + 1, 10))
+  await gradingWorld(files, async W => {
+    const runs = await W.start()
+    assert.deepEqual(W.graded, [...files].reverse().map(bare), 'each file once, newest first across the runs')
+    assert.deepEqual(runs.map(r => r.continued ?? null), [1, 2, null])
+    assert.ok(W.asked.every(a => a.url === 'https://site.test/api/grade' && !a.leased), 'the lease is free before the next run is asked for')
+    assert.equal(W.leases['u5|grade'], undefined)
+    assert.deepEqual([...touched()], ['u5'])
+  }, { gradeMs: 150_000 })
+})
+
+test('a tournament longer than a whole run is graded in parts, and taken up where it stopped', async () => {
+  const long = stored(9, 300, 'LONG')
+  await gradingWorld([long, stored(2, 5)], async W => {
+    await W.start()
+    assert.equal(W.asked.length, 2)
+    assert.deepEqual(W.graded, [...Array.from({ length: 10 }, (_, i) => `${bare(long)}#${i}/10`), bare(stored(2, 5))])
+    assert.equal((await progress()).handsRemaining, 0)
+  }, { gradeMs: 150_000 })
+})
+
+test('carrying on cannot loop: a hard limit on runs, and none after a run that graded nothing', async () => {
+  const files = Array.from({ length: 20 }, (_, i) => stored(i + 1, 10))
+  await gradingWorld(files, async W => {
+    await W.start()
+    assert.equal(W.graded.length, 5, 'the first run and four more, one slow file each')
+    assert.equal(W.asked.length, 4)
+  }, { gradeMs: 700_000 })
+  await gradingWorld(files, async W => {
+    W.broken = () => true
+    await W.start()
+    assert.equal(W.asked.length, 0)
+    assert.equal(W.graded.length, 1)
+    // The failed file is not tried again, and is not waited for either.
+    await W.start()
+    assert.equal(new Set(W.graded).size, W.graded.length)
+    assert.equal((await progress()).handsFailed, 20)
+  }, { gradeMs: 700_000 })
+})
+
+test('a next run that cannot be started is logged without its credentials, and nothing breaks', async () => {
+  const files = [stored(1, 10), stored(2, 10)]
+  await gradingWorld(files, async W => {
+    await W.start()
+    assert.equal(W.graded.length, 1)
+    assert.match(W.errors.join('\n'), /run 1 was not started: answered 508/)
+    const sent = JSON.parse(W.asked[0].init.body)
+    for (const secret of [SECRET, sent.signature, W.asked[0].init.headers.cookie]) assert.ok(!W.errors.join('\n').includes(secret))
+  }, { gradeMs: 700_000, answer: () => ({ status: 508 }) })
+})
+
+test('nobody but the server can ask for the next run', async () => {
+  const files = [stored(1, 10), stored(2, 10)]
+  await gradingWorld(files, async W => {
+    await W.start()
+    const real = JSON.parse(W.asked[0].init.body)
+    const before = W.after.length
+    const ask = async (creds, body) => (await call('grade', { ...creds, method: 'POST', body })).statusCode
+    assert.equal(await ask({}, real), 401, 'a stranger, even with a real signature')
+    assert.equal(await ask({ cookie: FRIEND }, { action: 'continue', model: 'v2', n: 1 }), 403, 'a player without one')
+    assert.equal(await ask({ cookie: FRIEND }, { ...real, n: 2 }), 403, 'another run number')
+    assert.equal(await ask({ cookie: FRIEND }, { ...real, expires: real.expires + 1 }), 403, 'a later time')
+    assert.equal(await ask({ cookie: await session.issue(6, 'u6', SECRET) }, real), 403, 'another account')
+    assert.equal(await ask({ authorization: BEARER }, real), 403, 'and never his')
+    W.clock += 121_000
+    assert.equal(await ask({ cookie: FRIEND }, real), 403, 'or two minutes later')
+    assert.equal(W.after.length, before, 'none of them started anything')
+  }, { gradeMs: 700_000, answer: () => ({ status: 202 }) })
+})
+
+test('his account has no window and no progress of its own: plan still lists every file', async () => {
+  const W = world()
+  for (let i = 1; i <= 40; i++) W.db.me.history[`novaplays/f${i}.txt`] = { ...stored(i, 30), file: `novaplays/f${i}.txt` }
+  const plan = bodyOf(await call('grade', { authorization: BEARER, method: 'POST', body: { action: 'plan', model: 'v2' } }))
+  assert.equal(plan.files.length, 41)
+  assert.deepEqual(await progress({ cookie: HIM }), { handsTotal: 0, handsDone: 0, handsFailed: 0, handsRemaining: 0 })
+  assert.equal(W.after.length, 0)
 })
 
 // ── a removed account ──────────────────────────────────────────────────────────

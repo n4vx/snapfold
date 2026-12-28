@@ -83,6 +83,8 @@ wrong in a way that did not throw, and the header says which:
   a 404, and a friend's history past the size cap is a 413 with nothing written.
   And the size cap: over it the newest files that fit are kept and the rest named,
   a full account loses nothing, and left-out files are not asked for again.
+  And grading by itself: newest first, the newest 1,000 hands only, carrying on in
+  a fresh run when time is up — which only the server can ask for, and not forever.
 - `historyFiles.test.mjs` — which files stay when an account is full. A clean cut
   by date, a tournament never without its summary, the same answer every time.
 - `importerAccount.test.mjs` — one file, one name, however it was handed over:

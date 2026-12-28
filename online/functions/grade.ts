@@ -7,7 +7,7 @@
 // This route does that arithmetic instead, with the same routine
 // (server/gradeHand.mjs) the Mac runs.
 //
-// Five actions, all POST, all taking the grading model: 'v2' is what the site
+// Seven actions, all POST, all taking the grading model: 'v2' is what the site
 // shows (a postflop bettor read from his whole line, src/lib/rangeLine.ts), and
 // 'v1' is kept gradable and publishable as the way back:
 //
@@ -20,6 +20,9 @@
 //                                       [, wait: true] -> grade before answering, 200 with the result
 //   { action: 'publish', model }                     -> make the stored grades what he sees
 //   { action: 'export',  model, file }               -> one file's stored grades, to check them
+//   { action: 'progress', model }                    -> how far grading by itself is, in hands
+//   { action: 'continue', model, n, expires, signature } -> the server asking itself for the
+//                                                       next run; nobody else can sign it
 //
 // One file per request, because a file is a few minutes of CPU and a request
 // gets 800 seconds — or one part of a file, because one of his tournaments
@@ -52,7 +55,8 @@
 // The work itself is online/lib/gradeRun.ts, shared with /api/import, which
 // grades a friend's upload by itself. This route is his: only the owner
 // account may start a grade or publish; any account may read its own plan,
-// status and export.
+// status, progress and export. `continue` is that grading carrying on when a
+// run is out of time: only the server can make one (gradeRun.ts, askToContinue).
 import {
   jobsFor,
   readGraded,
@@ -60,7 +64,18 @@ import {
 import { afterResponse } from '../lib/afterResponse'
 import { sendJsonGzipped } from '../lib/send'
 import { requireAccount } from '../lib/account'
-import { MAX_PARTS, MODELS, jobStatus, planFor, publishGrades, startGrade } from '../lib/gradeRun'
+import {
+  GRADE_BUDGET_MS,
+  MAX_PARTS,
+  MODELS,
+  gradePending,
+  gradeProgress,
+  isContinuation,
+  jobStatus,
+  planFor,
+  publishGrades,
+  startGrade,
+} from '../lib/gradeRun'
 
 /**
  * `{ part, parts }` from a request, null for the whole file, or an error.
@@ -142,6 +157,24 @@ export default async function handler(req: any, res: any) {
         return res.status(200).json({ jobs: (await jobsFor(dataId, model, keys)).map(j => jobStatus(j, now)) })
       }
 
+      case 'progress':
+        // The upload page asks while it is open. His hands are not graded by
+        // themselves, so for him there is nothing to follow.
+        return res.status(200).json(
+          owner ? { handsTotal: 0, handsDone: 0, handsFailed: 0, handsRemaining: 0 } : await gradeProgress(dataId)
+        )
+
+      case 'continue': {
+        if (owner || !(await isContinuation(dataId, body))) {
+          return res.status(403).json({ error: 'Your uploads are graded automatically.' })
+        }
+        // Answered at once: the run that asked is near its own time limit.
+        if (!afterResponse(() => gradePending(dataId, GRADE_BUDGET_MS, body.n))) {
+          return res.status(503).json({ error: 'Nothing here would keep the grading running.' })
+        }
+        return res.status(202).json({ accepted: true })
+      }
+
       case 'publish': {
         // Refuses a partial set unless told otherwise. A file with no fresh row
         // would publish without grades, and its hands would lose their verdicts
@@ -182,7 +215,7 @@ export default async function handler(req: any, res: any) {
       }
 
       default:
-        return res.status(400).json({ error: 'Send action: plan, status, grade, publish or export.' })
+        return res.status(400).json({ error: 'Send action: plan, status, grade, publish, export or progress.' })
     }
   } catch (err: any) {
     res.status(500).json({ error: String(err?.message ?? err) })

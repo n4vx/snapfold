@@ -48,6 +48,35 @@ export const pairOf = (key: string) => key.replace(/(?:_summary)?\.txt$/, '')
 /** The YYYYMMDD a Winamax file name starts with; '' (oldest) when it has none. */
 const dayOf = (key: string) => /^\d{8}/.exec(key.slice(key.indexOf('/') + 1))?.[0] ?? ''
 
+/** Newest first by the date in the file name; two of one day in a fixed order. */
+export const newestFirst = (a: string, b: string) => dayOf(b).localeCompare(dayOf(a)) || (a < b ? 1 : a > b ? -1 : 0)
+
+/**
+ * How many of an account's newest hands the server grades by itself.
+ *
+ * A second of server time each, on a bill one person pays: a new player's whole
+ * history can be many thousands of hands, and most are never opened again. A
+ * thousand is about twenty minutes of grading and covers how they play now.
+ * Older hands are graded in the browser when they are opened.
+ */
+export const NEWEST_HANDS = 1000
+
+/**
+ * The files that make up the newest `limit` hands, newest first: whole files,
+ * stopping once the limit is reached, so the last one may pass it. Worked out
+ * from whatever is stored now, so a session just played is always inside.
+ */
+export function newestHands<T extends { file: string; hands: number }>(files: readonly T[], limit = NEWEST_HANDS): T[] {
+  const out: T[] = []
+  let hands = 0
+  for (const f of [...files].sort((a, b) => newestFirst(a.file, b.file))) {
+    if (hands >= limit) break
+    out.push(f)
+    hands += f.hands
+  }
+  return out
+}
+
 /** Files this new always count as current play, not as backlog. */
 export const RECENT_DAYS = 14
 export const backlogBytes = (maxBytes: number) => Math.floor(maxBytes / 2)
@@ -81,15 +110,13 @@ export function fitMostRecent(
     if (keys) keys.push(key)
     else pairs.set(pair, [key])
   }
-  const newestFirst = [...pairs].sort(
-    ([a], [b]) => dayOf(b).localeCompare(dayOf(a)) || (a < b ? 1 : -1)
-  )
+  const byAge = [...pairs].sort(([a], [b]) => newestFirst(a, b))
   let usedBytes = [...held.values()].reduce((n, b) => n + b, 0)
   const keep: string[] = []
   const leftOut: string[] = []
   let full = false
   const recentFrom = new Date(now - RECENT_DAYS * 86_400_000).toISOString().slice(0, 10).replace(/-/g, '')
-  for (const [pair, keys] of newestFirst) {
+  for (const [pair, keys] of byAge) {
     const room = dayOf(pair).replace(/-/g, '') >= recentFrom ? maxBytes : backlogBytes(maxBytes)
     const size = keys.reduce((n, k) => n + offered[k], 0)
     const extra = keys.reduce((n, k) => n + offered[k] - (held.get(k) ?? 0), 0)

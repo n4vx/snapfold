@@ -45,13 +45,14 @@
 //     fit. A `files` step where nothing at all fits is a 413 with the same `cap`
 //     beside `error`, and stores nothing.
 //   - grading. His Mac's script drives grading for him (scripts/grade-online.mjs);
-//     nobody else has one, so after answering, this grades whatever of their
-//     history is not graded yet (online/lib/gradeRun.ts, gradePending): after
+//     nobody else has one, so after answering, this grades what is not graded
+//     yet of their newest 1,000 hands, newest first (online/lib/gradeRun.ts,
+//     gradePending), and carries on in fresh runs until that is done: after
 //     the last batch of an upload (batches carry `final: false`, the last one
 //     `final: true`; a client that sends no `final` grades after every batch,
 //     and the grading lease keeps that to one run at a time),
 //     and after a manifest that needs nothing — at most once in ten minutes —
-//     so an upload whose grading ran out of time is finished by a later visit.
+//     so grading that was cut off is finished by a later visit.
 //
 // A `files` step is one upload at a time per account, for everyone: it reads
 // the whole stored history, merges, and writes it back, and two of those
@@ -77,7 +78,7 @@ import {
 } from '../lib/store'
 import { requireAccount } from '../lib/account'
 import { afterResponse } from '../lib/afterResponse'
-import { gradePending } from '../lib/gradeRun'
+import { GRADE_BUDGET_MS, gradePending } from '../lib/gradeRun'
 import { parseHandFile, parseHistoryDirs } from '../../server/parser.mjs'
 import { sourceKeyOf } from '../../server/analyze.mjs'
 import { accountsByHero, capReport, fitMostRecent, megabytes } from '../../src/lib/historyFiles'
@@ -93,14 +94,6 @@ const friendMaxBytes = () => {
   const n = Number(process.env.SNAPFOLD_FRIEND_MAX_BYTES)
   return Number.isFinite(n) && n > 0 ? n : FRIEND_MAX_BYTES_DEFAULT
 }
-
-/**
- * How long grading after an upload may keep starting new files. Under the
- * function's 800s limit (vercel.json) by the length of a typical tournament,
- * so the last file started usually finishes; one that does not is recorded as
- * failed and left for the browser.
- */
-const GRADE_BUDGET_MS = 600_000
 
 /** Grade after answering, if the platform will keep the function alive for it. */
 const gradeLater = (dataId: DataId) => afterResponse(() => gradePending(dataId, GRADE_BUDGET_MS))
@@ -220,8 +213,8 @@ export default async function handler(req: any, res: any) {
         need = fit.keep
         cap = capReport(held, fit, max)
       }
-      // Nothing to send means nothing new — but maybe grading that the last
-      // upload ran out of time for. Picked up here, quietly.
+      // Nothing to send means nothing new — but maybe grading that was cut
+      // off and never carried on. Picked up here, quietly.
       if (
         !owner &&
         !need.length &&

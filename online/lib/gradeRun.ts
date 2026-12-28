@@ -33,6 +33,9 @@ import { ANALYSIS_VERSION, GRADING_KEYS, gradeHistoryText } from './grader'
 import { withinHistoryWindow } from '../../server/parser.mjs'
 import { gradedFor } from '../../src/lib/analysisCache'
 import { sourceKeyOf } from '../../server/analyze.mjs'
+import { newestHands } from '../../src/lib/historyFiles'
+import { COOKIE, hmac, issue, timingSafeEqual } from './session'
+import { siteUrl } from './siteUrl'
 
 const ANALYSIS = 'analysis.json.gz'
 
@@ -358,11 +361,48 @@ export const FRIEND_MODEL = 'v2'
 const GRADE_LEASE_SECONDS = Math.ceil(STOPPED_AFTER_MS / 1000)
 
 /**
- * Grade whatever of this account's history is not graded with today's code,
- * one file after another, publishing as it goes so grades appear while the
- * rest are graded — at most once a minute, and once at the end, because a
- * publish reads every graded row of the account back, and doing that after
- * every file is a read of the whole history per file.
+ * How long one run may keep starting work. Under the functions' 800s limit
+ * (vercel.json) by more than one part of PART_HANDS hands takes, so the run
+ * ends by itself: publishes, frees the lease and asks for the next run.
+ */
+export const GRADE_BUDGET_MS = 600_000
+
+/**
+ * Longer files are graded in parts of about this many hands, as
+ * scripts/grade-online.mjs does. A single long tournament can outlast a whole
+ * function; graded whole it would be stopped halfway, and everything after it
+ * would wait. Parts already graded are kept, so the next run takes up the rest.
+ */
+const PART_HANDS = 30
+
+/**
+ * The most runs that may follow the first one by themselves. The newest 1,000
+ * hands take about two runs in all; this leaves room for slow ones, and is the
+ * end of it whatever else goes wrong.
+ */
+export const MAX_CONTINUATIONS = 4
+
+/** What the server grades by itself for this account: see NEWEST_HANDS. */
+const windowOf = (plan: { files: PlanFile[] }) => newestHands(plan.files)
+
+/** The parts a file is graded in, less those already graded from its current hands. */
+function partsLeft(f: PlanFile): Split[] {
+  const parts = Math.min(MAX_PARTS, Math.ceil(f.hands / PART_HANDS))
+  if (parts <= 1) return [null]
+  const have = new Set(f.split?.parts === parts ? f.split.pieces.filter(p => p.fresh).map(p => p.part) : [])
+  return Array.from({ length: parts }, (_, part) => ({ part, parts })).filter(p => !have.has(p.part))
+}
+
+/**
+ * Grade what is not graded yet of this account's newest hands, newest first,
+ * publishing as it goes so grades appear while the rest are graded — at most
+ * once a minute, and once at the end, because a publish reads every graded row
+ * of the account back, and doing that after every file is a read of the whole
+ * history per file.
+ *
+ * Only the newest NEWEST_HANDS hands (src/lib/historyFiles.ts), worked out
+ * again from the stored files each time the plan is read. Grades already made
+ * are kept when their file falls out of it.
  *
  * For accounts other than his, after an upload (online/functions/import.ts):
  * his Mac's script decides what to grade for him, and nobody else has one.
@@ -375,63 +415,163 @@ const GRADE_LEASE_SECONDS = Math.ceil(STOPPED_AFTER_MS / 1000)
  * run re-reads the plan when its list is done, so files that arrived while it
  * worked are graded by it rather than by nobody.
  *
- * Stops starting files once `budgetMs` has gone, so the function is never
- * stopped mid-file at its time limit; the rest is picked up by a later
- * trigger. Never throws: it runs after the response, and every failure is
- * already in grade_jobs, which `plan` reports.
+ * Stops starting work once `budgetMs` has gone, so the function is never
+ * stopped at its time limit. If that left work undone, a fresh run is asked to
+ * carry on (askToContinue below), with nothing open in anybody's browser —
+ * unless this run graded nothing, or it is the last of MAX_CONTINUATIONS. The
+ * lease is freed first: the next run would otherwise find it taken and leave.
+ * If an upload's own run takes it in between, that run does the same work.
+ *
+ * Never throws: it runs after the response, and every failure is already in
+ * grade_jobs, which `plan` reports.
  */
-export async function gradePending(dataId: DataId, budgetMs: number, model = FRIEND_MODEL) {
+export async function gradePending(dataId: DataId, budgetMs: number, continuation = 0) {
+  const model = FRIEND_MODEL
   const started = Date.now()
+  const outOfTime = () => Date.now() - started > budgetMs
   const done: string[] = []
   const holder = randomUUID()
   let leased = false
+  let progressed = false
+  let finished = false
   try {
     leased = await acquireLease(dataId, 'grade', holder, GRADE_LEASE_SECONDS)
     if (!leased) return { graded: done, skipped: 'already grading' }
     let published = Date.now()
     let unpublished = false
     const tried = new Set<string>()
-    while (Date.now() - started <= budgetMs) {
+    while (!outOfTime()) {
       let plan
       try {
         plan = await planFor(dataId, model)
       } catch {
         return { graded: done, skipped: 'nothing uploaded' }
       }
-      // Smallest first, so the most files are graded inside the budget. A file
-      // whose last attempt failed is not tried again by itself — a tournament
-      // too long for one function would otherwise be retried, and stopped at
-      // the time limit, on every upload. The browser grades its hands on view,
-      // as it does any ungraded hand.
-      const todo = plan.files
-        .filter(f => !f.fresh && !f.failures.length && !tried.has(f.file))
-        .sort((x, y) => x.hands - y.hands)
-        .map(f => f.file)
-      if (!todo.length) break
-      for (const file of todo) {
-        if (Date.now() - started > budgetMs) break
-        tried.add(file)
-        const job = await startGrade(dataId, model, file, null)
-        if ('error' in job) continue
-        try {
-          await job.work()
-          done.push(file)
-          unpublished = true
-        } catch {
-          /* recorded in grade_jobs by work() */
+      // A file whose last attempt failed is not tried again by itself: it would
+      // fail again on every upload. The browser grades its hands on view, as it
+      // does any ungraded hand.
+      const todo = windowOf(plan).filter(f => !f.fresh && !f.failures.length && !tried.has(f.file))
+      if (!todo.length) {
+        finished = true
+        break
+      }
+      for (const f of todo) {
+        if (outOfTime()) break
+        tried.add(f.file)
+        let whole = true
+        for (const split of partsLeft(f)) {
+          if (outOfTime()) {
+            whole = false
+            break
+          }
+          const job = await startGrade(dataId, model, f.file, split)
+          if ('error' in job) {
+            whole = false
+            break
+          }
+          try {
+            await job.work()
+            progressed = true
+            unpublished = true
+          } catch {
+            whole = false // recorded in grade_jobs by work()
+          }
+          if (unpublished && Date.now() - published > PUBLISH_EVERY_MS) {
+            await publishGrades(dataId, model)
+            published = Date.now()
+            unpublished = false
+          }
         }
-        if (unpublished && Date.now() - published > PUBLISH_EVERY_MS) {
-          await publishGrades(dataId, model)
-          published = Date.now()
-          unpublished = false
-        }
+        if (whole) done.push(f.file)
       }
     }
     if (unpublished) await publishGrades(dataId, model)
   } catch (err: any) {
     console.error(`grade pending ${dataId}: ${err?.message ?? err}`)
+    finished = true // something is wrong with storage; the next upload tries again
   } finally {
     if (leased) await releaseLease(dataId, 'grade', holder).catch(() => {})
   }
-  return { graded: done }
+  const carryOn = !finished && progressed && continuation < MAX_CONTINUATIONS
+  if (carryOn) await askToContinue(dataId, continuation + 1)
+  return { graded: done, ...(carryOn ? { continued: continuation + 1 } : {}) }
+}
+
+// ————————————————————————————————————————————————————————— carrying on
+//
+// A run that ran out of time asks /api/grade for the next one: a request from
+// the server to itself, answered at once with a 202 and worked on afterwards.
+//
+// It carries two things, both made from SESSION_SECRET, which only the server
+// has. A session for the one account being graded, so the locks in front of
+// every function (middleware.ts and the guard) pin the request to that account
+// and it cannot touch another. And a signature over the account, the run's
+// number and a time two minutes ahead: a player has a session of their own but
+// cannot make this, so they can neither start a run nor reset the count.
+
+const CONTINUE_FOR_MS = 120_000
+
+const continuationMessage = (dataId: DataId, n: number, expires: number) => `grade-continue:${dataId}:${n}:${expires}`
+
+/** Was this `continue` request made by the server, for this account, just now? */
+export async function isContinuation(dataId: DataId, body: Record<string, any>): Promise<boolean> {
+  const secret = process.env.SESSION_SECRET
+  const { n, expires, signature } = body
+  if (!secret || typeof signature !== 'string') return false
+  if (!Number.isInteger(n) || n < 1 || n > MAX_CONTINUATIONS) return false
+  if (!Number.isInteger(expires) || expires < Date.now()) return false
+  return timingSafeEqual(await hmac(continuationMessage(dataId, n, expires), secret), signature)
+}
+
+/**
+ * Never throws, and never logs what it sent. If it does not get through, the
+ * rest waits for the account's next upload or sync, which starts a run too.
+ */
+async function askToContinue(dataId: DataId, n: number): Promise<void> {
+  try {
+    const secret = process.env.SESSION_SECRET
+    const user = /^u(\d+)$/.exec(dataId) // 'u' + users.id (store.ts, createUser); never his
+    if (!secret || !user) throw new Error('no session can be made for this account')
+    const expires = Date.now() + CONTINUE_FOR_MS
+    const res = await fetch(`${siteUrl()}/api/grade`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: `${COOKIE}=${await issue(Number(user[1]), dataId, secret)}`,
+      },
+      body: JSON.stringify({
+        action: 'continue',
+        model: FRIEND_MODEL,
+        n,
+        expires,
+        signature: await hmac(continuationMessage(dataId, n, expires), secret),
+      }),
+      redirect: 'manual', // the session goes to our own address and nowhere else
+      signal: AbortSignal.timeout(15_000),
+    })
+    if (res.status !== 202) throw new Error(`answered ${res.status}`)
+  } catch (err: any) {
+    console.error(`grade pending ${dataId}: run ${n} was not started: ${err?.message ?? err}`)
+  }
+}
+
+/**
+ * How far that grading is, in hands: only the files it will grade, so it ends.
+ * A file whose grading failed is over too, and counted apart — it is not graded.
+ */
+export async function gradeProgress(dataId: DataId) {
+  let handsTotal = 0
+  let handsDone = 0
+  let handsFailed = 0
+  for (const f of windowOf(await planFor(dataId, FRIEND_MODEL))) {
+    handsTotal += f.hands
+    if (f.fresh) handsDone += f.hands
+    else if (f.failures.length) handsFailed += f.hands
+    else {
+      const left = partsLeft(f)
+      const parts = left[0]?.parts
+      if (parts) handsDone += Math.floor((f.hands * (parts - left.length)) / parts)
+    }
+  }
+  return { handsTotal, handsDone, handsFailed, handsRemaining: handsTotal - handsDone - handsFailed }
 }

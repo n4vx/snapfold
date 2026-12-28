@@ -86,6 +86,10 @@ key, which is encrypted and never sent back to the browser (`online/lib/aiKey.ts
 
 **Grading** happens on the server, in `/api/grade`, with the same routine the
 local version uses. A request is answered at once and followed through `plan`.
+For the owner a script asks for it. Everyone else's newest 1,000 hands are graded
+by themselves after an upload, newest first; when a run is out of time the server
+asks itself for the next one, at `SNAPFOLD_URL`, signed with `SESSION_SECRET`.
+Older hands are graded in the browser when opened.
 
 **The coach** is `server/coach/`, unmodified: its memory is unpacked into `/tmp`,
 it runs, and what changed is written back.

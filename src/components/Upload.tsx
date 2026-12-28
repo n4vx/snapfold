@@ -2,17 +2,28 @@
 // adding a new session. Wraps src/lib/importer.ts and then shows grading follow.
 //
 // The server grades after the upload; reports fill in as that finishes. Hosted,
-// the shared analysis poll reads once and stops, so this polls the status itself
-// for as long as this screen is up, and "Open my hands" reloads the page so
+// the shared analysis poll reads once and stops, so this asks for the progress
+// itself while this screen is up (/api/grade, `progress`: only the hands the
+// server will grade, so it reaches the end), and "Open my hands" reloads the page so
 // everything reads afresh.
 import { useEffect, useRef, useState } from 'react'
-import type { AnalysisStatus } from '../lib/api'
+import { NEWEST_HANDS } from '../lib/historyFiles'
 import type { Found } from '../lib/importer'
 import { MAC_APP } from '../lib/sourceUrl'
 import '../styles/account.css'
 
 type Phase = 'ready' | 'sending' | 'sent' | 'failed'
 type Computer = 'mac' | 'windows'
+interface Progress {
+  handsTotal: number
+  handsDone: number
+  handsFailed: number
+  handsRemaining: number
+}
+
+/** A new account's grading takes about twenty minutes. Asked slowly: each answer reads the account's file list. */
+const ASK_EVERY_MS = 20_000
+const ASK_FOR_MS = 40 * 60_000
 
 const PATHS: Record<Computer, string> = {
   mac: '~/Library/Application Support/winamax/documents/accounts',
@@ -37,7 +48,7 @@ export default function Upload({ onOpen }: { onOpen: () => void }) {
   const [note, setNote] = useState<string | null>(null)
   const [capNote, setCapNote] = useState<string | null>(null)
   const [hands, setHands] = useState<number | null>(null)
-  const [status, setStatus] = useState<AnalysisStatus | null>(null)
+  const [status, setStatus] = useState<Progress | null>(null)
   const [computer, setComputer] = useState<Computer>(thisComputer)
   const [over, setOver] = useState(false)
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null)
@@ -104,8 +115,8 @@ export default function Upload({ onOpen }: { onOpen: () => void }) {
       () => setCopied('no')
     )
 
-  // Follow the grading while it happens. Stops when it reports idle after having
-  // had work, or after ten minutes — never indefinitely.
+  // Follow the grading while it happens. Stops when nothing is left, or after
+  // forty minutes — never indefinitely. Not while the tab is out of sight.
   useEffect(() => {
     if (phase !== 'sent') return
     let stopped = false
@@ -113,16 +124,22 @@ export default function Upload({ onOpen }: { onOpen: () => void }) {
     let timer: ReturnType<typeof setTimeout>
     const tick = async () => {
       try {
-        const res = await fetch('/api/analysis/status')
-        if (res.ok) {
-          const s = (await res.json()) as AnalysisStatus
+        const res = document.hidden
+          ? null
+          : await fetch('/api/grade', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ action: 'progress', model: 'v2' }),
+            })
+        if (res?.ok) {
+          const s = (await res.json()) as Progress
           if (!stopped) setStatus(s)
-          if (s.state === 'idle' && s.handsTotal > 0 && s.handsRemaining === 0) return
+          if (s.handsRemaining === 0) return
         }
       } catch {
         /* a missed poll is not worth saying */
       }
-      if (!stopped && Date.now() - started < 600_000) timer = setTimeout(tick, 5000)
+      if (!stopped && Date.now() - started < ASK_FOR_MS) timer = setTimeout(tick, ASK_EVERY_MS)
     }
     void tick()
     return () => {
@@ -132,7 +149,7 @@ export default function Upload({ onOpen }: { onOpen: () => void }) {
   }, [phase])
 
   const grading = status && status.handsTotal > 0 ? status : null
-  const finished = !!grading && grading.state === 'idle' && grading.handsRemaining === 0
+  const finished = !!grading && grading.handsRemaining === 0
 
   if (phone) {
     return (
@@ -268,13 +285,19 @@ export default function Upload({ onOpen }: { onOpen: () => void }) {
       {phase === 'sent' && (
         <div className="acct-page">
           <p>
-            {note} {hands != null && `${hands} hands in your account. `}They are being graded now. Reports fill in
-            as grading finishes — you can open your hands straight away.
+            {note} {hands != null && `${hands} hands in your account. `}{hands != null && hands > NEWEST_HANDS
+              ? `Your newest ${NEWEST_HANDS.toLocaleString('en')} are being graded now. Older ones are graded when you open them.`
+              : 'They are being graded now.'}{' '}
+            You can close this page, or open your hands straight away: reports fill in as grading finishes.
           </p>
           {grading && (
             <p className="small muted">
               {finished
-                ? 'Grading is finished.'
+                ? `Grading is finished.${
+                    grading.handsFailed
+                      ? ' Some hands could not be graded here; they are graded when you open them.'
+                      : ''
+                  }`
                 : `Grading: ${grading.handsDone} of ${grading.handsTotal} hands.`}
             </p>
           )}
