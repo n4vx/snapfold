@@ -6,6 +6,7 @@
 // in, so that never worked for most people. The Mac app (mac/) is that job now.
 
 import { heroInText, pairOf } from './historyFiles'
+import { errorSaid } from './errorSaid'
 
 export interface ImportResult {
   scanned: number
@@ -250,6 +251,6 @@ async function post(body: unknown): Promise<any> {
   })
   const json = await res.json().catch(() => ({}))
   // 413 with a `cap` is "none of these fit", which is an answer, not a failure.
-  if (!res.ok && !json.cap) throw new Error(json.error || `Import failed (HTTP ${res.status})`)
+  if (!res.ok && !json.cap) throw new Error(errorSaid(json, res.status) || `Import failed (HTTP ${res.status})`)
   return json
 }

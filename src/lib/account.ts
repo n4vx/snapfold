@@ -12,6 +12,7 @@
 // No React in here: coachChat.ts imports this and is part of the engine bundle,
 // whose React stub has no hooks. The hook is in ./useAccount.ts.
 
+import { errorSaid } from './errorSaid'
 export type Provider = 'anthropic' | 'deepseek'
 
 export interface CoachKeyState {
@@ -51,7 +52,7 @@ export async function loadAccount(): Promise<void> {
     if (res.status === 401) return set({ status: 'out' })
     if (!res.ok) {
       const body = await res.json().catch(() => ({}))
-      return set({ status: 'error', message: body.error || `Could not load your account (HTTP ${res.status}).` })
+      return set({ status: 'error', message: errorSaid(body, res.status) || `Could not load your account (HTTP ${res.status}).` })
     }
     set({ status: 'ready', account: (await res.json()) as Account })
   } catch {
@@ -82,7 +83,7 @@ async function postAccount(body: object): Promise<{ ok: true } | { ok: false; er
       body: JSON.stringify(body),
     })
     const json = await res.json().catch(() => ({}))
-    if (!res.ok) return { ok: false, error: json.error || `That did not work (HTTP ${res.status}).` }
+    if (!res.ok) return { ok: false, error: errorSaid(json, res.status) || `That did not work (HTTP ${res.status}).` }
     if (json.coach) setCoach(json.coach as CoachKeyState)
     return { ok: true }
   } catch {

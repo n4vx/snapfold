@@ -10,6 +10,7 @@
 // trust, and a forty-second pause with nothing on screen reads as a hang.
 
 import { markNeedsKey } from './account'
+import { errorSaid } from './errorSaid'
 import type { HandCard } from './handCard'
 import type { SolveSpot } from './solverTypes'
 import type { Game } from './gameFormat'
@@ -276,7 +277,7 @@ export async function streamChat(opts: StreamChatOptions): Promise<void> {
     if (!res.ok) {
       const body = (await res.json().catch(() => null)) as { error?: string; needsKey?: boolean } | null
       if (res.status === 409 && body?.needsKey) markNeedsKey()
-      finishErr(body?.error || `The coach is unavailable (HTTP ${res.status}).`)
+      finishErr(errorSaid(body, res.status) || `The coach is unavailable (HTTP ${res.status}).`)
       return
     }
     if (!res.body) {
@@ -408,7 +409,7 @@ export async function confirmFocus(proposal: FocusProposal): Promise<void> {
   })
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null
-    throw new Error(body?.error || `Could not set the focus points (HTTP ${res.status}).`)
+    throw new Error(errorSaid(body, res.status) || `Could not set the focus points (HTTP ${res.status}).`)
   }
 }
 
@@ -579,6 +580,6 @@ export async function answerQuiz(scope: string, id: string, choice: number): Pro
     body: JSON.stringify({ action: 'quiz-answer', scope, id, choice }),
   })
   const j = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(j?.error || `HTTP ${res.status}`)
+  if (!res.ok) throw new Error(errorSaid(j, res.status) || `HTTP ${res.status}`)
   return j as QuizMarking
 }

@@ -7,6 +7,7 @@
 // `useAnalysisReports` for why identity is preserved so carefully: views drive
 // expensive work off these objects.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { errorSaid } from './errorSaid'
 import type { HistoryData } from './types'
 import type { CachedReport } from './analysisCache'
 import { fromCached } from './analysisCache'
@@ -36,7 +37,7 @@ export async function fetchHistory(): Promise<HistoryData> {
   if (res.status === 401) throw new LockedError()
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new Error(body.error || `API error ${res.status}`)
+    throw new Error(errorSaid(body, res.status) || `API error ${res.status}`)
   }
   const data = await res.json()
   // The hosted server sends the stored history untouched (gzipped, never
@@ -644,7 +645,7 @@ async function postQuiz(body: Record<string, string>): Promise<{ id?: string; re
     body: JSON.stringify(body),
   })
   const j = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(j?.error || `HTTP ${res.status}`)
+  if (!res.ok) throw new Error(errorSaid(j, res.status) || `HTTP ${res.status}`)
   return { ...j, quiz: quizOf(j.quiz) }
 }
 
@@ -767,7 +768,7 @@ async function saveCorrection(req: { hand: string; step: number; action: string;
     }),
   })
   const j = (await res.json().catch(() => null)) as { error?: string } | null
-  if (!res.ok) throw new Error(j?.error || `Could not save the correction (HTTP ${res.status}).`)
+  if (!res.ok) throw new Error(errorSaid(j, res.status) || `Could not save the correction (HTTP ${res.status}).`)
 }
 
 // ——— close calls he has marked reviewed ———
@@ -873,7 +874,7 @@ export function markReviewed(hand: string, step: number, reviewed: boolean): Pro
         body: JSON.stringify({ action: 'reviewed', hand, step, reviewed }),
       })
       const j = (await res.json().catch(() => null)) as { error?: string; items?: unknown } | null
-      if (!res.ok) throw new Error(j?.error || `Could not save that (HTTP ${res.status}).`)
+      if (!res.ok) throw new Error(errorSaid(j, res.status) || `Could not save that (HTTP ${res.status}).`)
       // A later click on the same decision is still queued: leave it showing.
       if (pendingMarks.get(key)?.seq === seq) pendingMarks.delete(key)
       if (j?.items) reviewedBase = reviewedOf(j.items)
@@ -905,7 +906,7 @@ async function gradeCall<T = any>(body: Record<string, unknown>): Promise<T> {
     body: JSON.stringify({ model: LIVE_MODEL, ...body }),
   })
   const j = (await res.json().catch(() => null)) as any
-  if (!res.ok) throw new Error(j?.error || `The server refused (HTTP ${res.status}).`)
+  if (!res.ok) throw new Error(errorSaid(j, res.status) || `The server refused (HTTP ${res.status}).`)
   return j as T
 }
 

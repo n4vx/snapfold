@@ -4,6 +4,7 @@
 // the owner's account and refuses every other. This page holds nothing of its
 // own: logged out it is a login form, logged in as anyone else it says so.
 import { Fragment, useCallback, useEffect, useState } from 'react'
+import { errorSaid } from '../lib/errorSaid'
 import LoginForm from '../components/LoginForm'
 import type { AccessRequest, BugReport, AccountRow, MonthUse, Overview } from '../../online/lib/adminStore'
 import '../styles/admin.css'
@@ -123,7 +124,7 @@ function Requests({ requests, total, reload }: { requests: AccessRequest[]; tota
         body: JSON.stringify({ action, id: r.id }),
       })
       const body = await res.json().catch(() => ({}))
-      if (!res.ok) setMessage({ bad: true, text: body.error || `That did not work (${res.status}).` })
+      if (!res.ok) setMessage({ bad: true, text: errorSaid(body, res.status) || `That did not work (${res.status}).` })
       else if (action === 'decline') setMessage({ bad: false, text: `${r.email} was declined. No email was sent.` })
       else if (body.emailed) setMessage({ bad: false, text: `${r.email} can log in now, and was emailed to say so.` })
       else setMessage({ bad: true, text: `${r.email} can log in now, but the email could not be sent. Try “Send the email again”.` })
@@ -205,7 +206,7 @@ function Bugs({ bugs, reload }: { bugs: BugReport[]; reload: () => Promise<void>
         body: JSON.stringify({ action, id: b.id }),
       })
       const body = await res.json().catch(() => ({}))
-      if (!res.ok) setError(body.error || `That did not work (${res.status}).`)
+      if (!res.ok) setError(errorSaid(body, res.status) || `That did not work (${res.status}).`)
       await reload()
     } catch {
       setError('Could not reach the server. Reload the page to see whether it went through.')

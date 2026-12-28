@@ -10,6 +10,7 @@
 // Browser-only (fetch with his session cookie). The service itself is
 // modal/solver_app.py; nothing here knows it exists beyond /api/solves.
 import { LockedError } from './api'
+import { errorSaid } from './errorSaid'
 import type { SolveRequest, SolveSummary } from './solveRecord'
 import type { SolverInput, SolverResult } from './solverTypes'
 import type { SolverProgress } from './solverWorker'
@@ -65,7 +66,7 @@ function abortError(): Error {
 async function failure(res: Response): Promise<Error> {
   if (res.status === 401) return new LockedError()
   const body = await res.json().catch(() => ({}))
-  const msg = body.error || `the server answered ${res.status}`
+  const msg = errorSaid(body, res.status) || `the server answered ${res.status}`
   return body.unreachable ? new SolverUnreachableError(msg) : new Error(msg)
 }
 

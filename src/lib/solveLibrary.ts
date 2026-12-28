@@ -10,6 +10,7 @@
 // Served hosted by online/functions/analysis/status.ts (`?part=solves`, through
 // a rewrite in vercel.json). Shapes and compaction: src/lib/solveRecord.ts.
 import { LockedError } from './api'
+import { errorSaid } from './errorSaid'
 import { compactResult, type SolveSummary, type SolveUpload } from './solveRecord'
 import type { SolveSpot, SolverResult } from './solverTypes'
 
@@ -18,7 +19,7 @@ export type { SolveSummary } from './solveRecord'
 async function failure(res: Response, what: string): Promise<Error> {
   if (res.status === 401) return new LockedError()
   const body = await res.json().catch(() => ({}))
-  return new Error(`${what}: ${body.error || `server answered ${res.status}`}`)
+  return new Error(`${what}: ${errorSaid(body, res.status) || `server answered ${res.status}`}`)
 }
 
 /** Save a finished solve (replacing any earlier one of the same spot). */
