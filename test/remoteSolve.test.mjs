@@ -40,6 +40,7 @@ const acct = (fn, id) => { W().calls.push({ fn, id }); return (W().rows[id] ??= 
 export const OWNER_DATA_ID = 'me'
 export const asDataId = v => v
 export const normaliseEmail = e => String(e ?? '').trim().toLowerCase()
+export class SolvesFull extends Error {}
 export async function saveSolve(id, s, spot, result) {
   if (W().failSave) throw new Error('database is asleep')
   acct('saveSolve', id)[s.key] = { summary: s, spot, result }

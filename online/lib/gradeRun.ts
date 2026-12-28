@@ -13,6 +13,7 @@ import zlib from 'node:zlib'
 
 import {
   acquireLease,
+  addUsedToday,
   finishJob,
   historyFileKey,
   listGraded,
@@ -25,6 +26,7 @@ import {
   saveGradedPart,
   savePayload,
   startJob,
+  usedToday,
   type DataId,
   type GradedRow,
   type GradeJob,
@@ -36,6 +38,7 @@ import { sourceKeyOf } from '../../server/analyze.mjs'
 import { newestHands } from '../../src/lib/historyFiles'
 import { COOKIE, hmac, issue, timingSafeEqual } from './session'
 import { siteUrl } from './siteUrl'
+import { FRIEND_GRADE_MS_PER_DAY } from './limits'
 
 const ANALYSIS = 'analysis.json.gz'
 
@@ -422,13 +425,19 @@ function partsLeft(f: PlanFile): Split[] {
  * lease is freed first: the next run would otherwise find it taken and leave.
  * If an upload's own run takes it in between, that run does the same work.
  *
+ * An account gets FRIEND_GRADE_MS_PER_DAY of this a day (limits.ts), however
+ * many uploads ask for it. Past that nothing more is graded or asked for today;
+ * the next day's first upload or sync takes up the rest.
+ *
  * Never throws: it runs after the response, and every failure is already in
  * grade_jobs, which `plan` reports.
  */
 export async function gradePending(dataId: DataId, budgetMs: number, continuation = 0) {
   const model = FRIEND_MODEL
   const started = Date.now()
-  const outOfTime = () => Date.now() - started > budgetMs
+  let leftToday = 0
+  let limited = false
+  const outOfTime = () => (limited ||= leftToday <= 0) || Date.now() - started > budgetMs
   const done: string[] = []
   const holder = randomUUID()
   let leased = false
@@ -437,6 +446,7 @@ export async function gradePending(dataId: DataId, budgetMs: number, continuatio
   try {
     leased = await acquireLease(dataId, 'grade', holder, GRADE_LEASE_SECONDS)
     if (!leased) return { graded: done, skipped: 'already grading' }
+    leftToday = FRIEND_GRADE_MS_PER_DAY - (await usedToday(dataId, 'grade-ms'))
     let published = Date.now()
     let unpublished = false
     const tried = new Set<string>()
@@ -469,6 +479,7 @@ export async function gradePending(dataId: DataId, budgetMs: number, continuatio
             whole = false
             break
           }
+          const from = Date.now()
           try {
             await job.work()
             progressed = true
@@ -476,6 +487,10 @@ export async function gradePending(dataId: DataId, budgetMs: number, continuatio
           } catch {
             whole = false // recorded in grade_jobs by work()
           }
+          const spent = Date.now() - from
+          leftToday -= spent
+          // Not worth losing the grades just made: they are published further down.
+          await addUsedToday(dataId, 'grade-ms', spent).catch(e => console.error(`grade pending ${dataId}: time not counted: ${e?.message ?? e}`))
           if (unpublished && Date.now() - published > PUBLISH_EVERY_MS) {
             await publishGrades(dataId, model)
             published = Date.now()
@@ -492,10 +507,13 @@ export async function gradePending(dataId: DataId, budgetMs: number, continuatio
   } finally {
     if (leased) await releaseLease(dataId, 'grade', holder).catch(() => {})
   }
-  const carryOn = !finished && progressed && continuation < MAX_CONTINUATIONS
+  const carryOn = !finished && !limited && progressed && continuation < MAX_CONTINUATIONS
   if (carryOn) await askToContinue(dataId, continuation + 1)
-  return { graded: done, ...(carryOn ? { continued: continuation + 1 } : {}) }
+  return { graded: done, ...(limited ? { limited } : {}), ...(carryOn ? { continued: continuation + 1 } : {}) }
 }
+
+/** Has this account had its grading for today? */
+export const gradingLimited = async (dataId: DataId) => (await usedToday(dataId, 'grade-ms')) >= FRIEND_GRADE_MS_PER_DAY
 
 // ————————————————————————————————————————————————————————— carrying on
 //

@@ -93,3 +93,14 @@ test('old hands fill half the space at most, so a new session always has room', 
   assert.deepEqual(tonight.keep, ['p/20261006_T.txt'])
   assert.match(capReport(held, tonight, 200).note, /room left for new ones/)
 })
+
+test('the number of files is capped too, empty ones included, and the note names the right limit', () => {
+  const empties = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`p/202501${String(i + 10)}_E.txt`, 0]))
+  const fit = fitMostRecent(none, empties, 1000, NOW, 8)
+  assert.equal(fit.keep.length, 4, 'old files fill half')
+  assert.match(capReport(none, fit, 1000, 8).note, /holds 4 files of past hands/)
+  // Tonight's session still goes in, and one already held can always grow.
+  const held = new Map(fit.keep.map(k => [k, 0]))
+  assert.deepEqual(fitMostRecent(held, { 'p/20261006_T.txt': 5, [fit.keep[0]]: 5 }, 1000, NOW, 8).leftOut, [])
+  assert.equal(fitMostRecent(none, empties, 1000, NOW).leftOut.length, 0)
+})

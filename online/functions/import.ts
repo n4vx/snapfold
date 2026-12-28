@@ -31,9 +31,9 @@
 // (online/lib/account.ts). For anyone but him, two more things happen:
 //
 //   - a size cap. The whole raw history of a friend's account may not pass
-//     SNAPFOLD_FRIEND_MAX_BYTES (5 MB unless set), measured on history_files,
-//     the per-file rows, before anything is written. Storage and grading CPU
-//     are paid from one free plan, and the quota has run out before.
+//     SNAPFOLD_FRIEND_MAX_BYTES (5 MB unless set) nor FRIEND_MAX_FILES files,
+//     measured on history_files, the per-file rows, before anything is written.
+//     Storage and grading CPU are paid from one free plan, and the quota has run out before.
 //     Over it, the most recent files that fit are kept and the rest left out
 //     (src/lib/historyFiles.ts, fitMostRecent). Nothing stored is ever removed
 //     to make room, so a full account takes no new files and says so.
@@ -52,7 +52,8 @@
 //     `final: true`; a client that sends no `final` grades after every batch,
 //     and the grading lease keeps that to one run at a time),
 //     and after a manifest that needs nothing — at most once in ten minutes —
-//     so grading that was cut off is finished by a later visit.
+//     so grading that was cut off is finished by a later visit. An account
+//     gets a fixed amount of it a day (online/lib/limits.ts).
 //
 // A `files` step is one upload at a time per account, for everyone: it reads
 // the whole stored history, merges, and writes it back, and two of those
@@ -69,6 +70,7 @@ import { randomUUID } from 'node:crypto'
 
 import {
   acquireLease,
+  addUsedToday,
   listHistoryFiles,
   readPayload,
   releaseLease,
@@ -79,7 +81,7 @@ import {
 import { requireAccount } from '../lib/account'
 import { afterResponse } from '../lib/afterResponse'
 import { GRADE_BUDGET_MS, gradePending } from '../lib/gradeRun'
-import { friendMaxBytes } from '../lib/limits'
+import { FRIEND_MAX_FILES, FRIEND_UPLOADS_PER_DAY, friendMaxBytes } from '../lib/limits'
 import { parseHandFile, parseHistoryDirs } from '../../server/parser.mjs'
 import { sourceKeyOf } from '../../server/analyze.mjs'
 import { accountsByHero, capReport, fitMostRecent, megabytes } from '../../src/lib/historyFiles'
@@ -203,9 +205,9 @@ export default async function handler(req: any, res: any) {
         const max = friendMaxBytes()
         const held = await heldBytes(dataId, stored)
         const offered = Object.fromEntries(need.map(k => [k, Math.max(0, Number(manifest[k]) || 0)]))
-        const fit = fitMostRecent(held, offered, max)
+        const fit = fitMostRecent(held, offered, max, Date.now(), FRIEND_MAX_FILES)
         need = fit.keep
-        cap = capReport(held, fit, max)
+        cap = capReport(held, fit, max, FRIEND_MAX_FILES)
       }
       // Nothing to send means nothing new — but maybe grading that was cut
       // off and never carried on. Picked up here, quietly.
@@ -262,6 +264,13 @@ async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final:
     return res.status(200).json({ added: 0, note: 'nothing changed' })
   }
 
+  if (!owner && (await addUsedToday(dataId, 'uploads', 1)) > FRIEND_UPLOADS_PER_DAY) {
+    gradeEarlierBatches()
+    return res.status(429).json({
+      error: `That is more than ${FRIEND_UPLOADS_PER_DAY} uploads today, which is the limit. These hands were not added; everything already saved is still there. Try again tomorrow.`,
+    })
+  }
+
   let cap = null
   if (!owner) {
     // Chosen before any of it is written, with this upload's files in place of
@@ -269,13 +278,13 @@ async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final:
     const max = friendMaxBytes()
     const held = await heldBytes(dataId, stored)
     const offered = Object.fromEntries(texts.map(([key, text]) => [key, Buffer.byteLength(text, 'utf8')]))
-    const fit = fitMostRecent(held, offered, max)
-    cap = capReport(held, fit, max)
+    const fit = fitMostRecent(held, offered, max, Date.now(), FRIEND_MAX_FILES)
+    cap = capReport(held, fit, max, FRIEND_MAX_FILES)
     if (!fit.keep.length) {
       gradeEarlierBatches()
       const total = [...new Map([...held, ...Object.entries(offered)]).values()].reduce((n, b) => n + b, 0)
       return res.status(413).json({
-        error: `That would make your history ${megabytes(total)}, and an account can hold ${megabytes(max)}. Nothing was added; everything already saved is still there.`,
+        error: total <= max && cap ? cap.note : `That would make your history ${megabytes(total)}, and an account can hold ${megabytes(max)}. Nothing was added; everything already saved is still there.`,
         bytes: total,
         maxBytes: max,
         cap,

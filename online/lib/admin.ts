@@ -37,12 +37,13 @@ import { createUser, normaliseEmail, type DataId } from './store'
 import type { gradeProgress } from './gradeRun'
 
 /**
- * Emails to him about requests in any 24 hours. The requests themselves have no
- * limit: every one is kept. The free email plan sends 100
+ * Emails to him about requests in any 24 hours. The free email plan sends 100
  * a day and login codes come out of the same 100, so a flood of requests must
  * not be able to stop people logging in. Later ones still show on the page.
  */
 export const REQUEST_EMAILS_PER_DAY = 50
+/** Requests kept in any 24 hours, from everyone together. Past it the form says so. */
+export const REQUESTS_PER_DAY = 200
 export const NOTE_MAX = 500
 /** createUser's daily cap, out of the way (it is a Postgres int). */
 const NO_CAP = 1_000_000
@@ -54,7 +55,11 @@ export async function requestAccess(body: Record<string, unknown>): Promise<[num
   const email = normaliseEmail(body.email)
   if (email.length > 254 || !EMAIL.test(email)) return [400, { error: 'That does not look like an email address.' }]
   const note = String(body.note ?? '').replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX) || null
-  const saved = await saveAccessRequest(email, note, REQUEST_EMAILS_PER_DAY + 1)
+  const saved = await saveAccessRequest(email, note, REQUESTS_PER_DAY)
+  // Never "ok" for something not kept. Said to known addresses too, so it gives none away.
+  if (saved.state === 'full') {
+    return [429, { error: 'We have had too many requests today, so yours was not saved. Please try again tomorrow.' }]
+  }
   // Where the notice goes, kept apart from the address that logs in: requests are
   // for a shared inbox, not his personal one.
   const inbox = normaliseEmail(process.env.SNAPFOLD_NOTIFY_EMAIL) || normaliseEmail(process.env.SNAPFOLD_OWNER_EMAIL)

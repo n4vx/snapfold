@@ -70,6 +70,7 @@ import {
   MODELS,
   gradePending,
   gradeProgress,
+  gradingLimited,
   isContinuation,
   jobStatus,
   planFor,
@@ -160,9 +161,13 @@ export default async function handler(req: any, res: any) {
       case 'progress':
         // The upload page asks while it is open. His hands are not graded by
         // themselves, so for him there is nothing to follow.
-        return res.status(200).json(
-          owner ? { handsTotal: 0, handsDone: 0, handsFailed: 0, handsRemaining: 0 } : await gradeProgress(dataId)
-        )
+        if (owner) return res.status(200).json({ handsTotal: 0, handsDone: 0, handsFailed: 0, handsRemaining: 0 })
+        {
+          const p = await gradeProgress(dataId)
+          // Only while something is left: `limited` says it waits for tomorrow.
+          const limited = p.handsRemaining > 0 && (await gradingLimited(dataId))
+          return res.status(200).json({ ...p, ...(limited ? { limited } : {}) })
+        }
 
       case 'continue': {
         if (owner || !(await isContinuation(dataId, body))) {

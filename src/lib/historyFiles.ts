@@ -95,14 +95,16 @@ export const backlogBytes = (maxBytes: number) => Math.floor(maxBytes / 2)
  *
  * Old hands may fill only half of the space (`backlogBytes`): a first upload that
  * took all of it would leave tonight's session refused. Files from the last
- * RECENT_DAYS, counted back from `now`, may use the rest.
+ * RECENT_DAYS, counted back from `now`, may use the rest. `maxFiles` is the same
+ * rule for how many files there are: an empty one takes no bytes but is not free.
  */
 export function fitMostRecent(
   held: ReadonlyMap<string, number>,
   offered: Record<string, number>,
   maxBytes: number,
-  now: number = Date.now()
-): { keep: string[]; leftOut: string[]; usedBytes: number } {
+  now: number = Date.now(),
+  maxFiles = Infinity
+): { keep: string[]; leftOut: string[]; usedBytes: number; tooMany?: true } {
   const pairs = new Map<string, string[]>()
   for (const key of Object.keys(offered)) {
     const pair = pairOf(key)
@@ -112,23 +114,30 @@ export function fitMostRecent(
   }
   const byAge = [...pairs].sort(([a], [b]) => newestFirst(a, b))
   let usedBytes = [...held.values()].reduce((n, b) => n + b, 0)
+  let usedFiles = held.size
   const keep: string[] = []
   const leftOut: string[] = []
   let full = false
+  let tooMany = false
   const recentFrom = new Date(now - RECENT_DAYS * 86_400_000).toISOString().slice(0, 10).replace(/-/g, '')
   for (const [pair, keys] of byAge) {
-    const room = dayOf(pair).replace(/-/g, '') >= recentFrom ? maxBytes : backlogBytes(maxBytes)
+    const recent = dayOf(pair).replace(/-/g, '') >= recentFrom
+    const room = recent ? maxBytes : backlogBytes(maxBytes)
+    const added = keys.filter(k => !held.has(k)).length
+    const roomForFiles = !added || usedFiles + added <= (recent ? maxFiles : maxFiles / 2)
     const size = keys.reduce((n, k) => n + offered[k], 0)
     const extra = keys.reduce((n, k) => n + offered[k] - (held.get(k) ?? 0), 0)
-    if (extra <= 0 || (!full && usedBytes + extra <= room)) {
+    if (roomForFiles && (extra <= 0 || (!full && usedBytes + extra <= room))) {
       keep.push(...keys)
       usedBytes += extra
+      usedFiles += added
     } else {
       leftOut.push(...keys)
+      if (!roomForFiles) tooMany = true
       if (size <= room) full = true
     }
   }
-  return { keep, leftOut, usedBytes }
+  return { keep, leftOut, usedBytes, ...(tooMany ? { tooMany } : {}) }
 }
 
 /** What an upload over the limit is told. The shape is part of /api/import's protocol. */
@@ -151,7 +160,8 @@ export const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(1).replace(
 export function capReport(
   held: ReadonlyMap<string, number>,
   fit: ReturnType<typeof fitMostRecent>,
-  maxBytes: number
+  maxBytes: number,
+  maxFiles = Infinity
 ): CapReport | null {
   if (!fit.leftOut.length) return null
   const kept = new Set([...held.keys(), ...fit.keep])
@@ -159,7 +169,8 @@ export function capReport(
   const recent = fit.leftOut.filter(k => held.has(k) || (oldest && dayOf(k) > oldest)).length
   const older = fit.leftOut.length - recent
   const files = (n: number) => `${n} file${n === 1 ? '' : 's'}`
-  const max = megabytes(maxBytes)
+  const max = fit.tooMany ? `${maxFiles.toLocaleString('en')} files` : megabytes(maxBytes)
+  const past = fit.tooMany ? `${Math.floor(maxFiles / 2).toLocaleString('en')} files` : megabytes(backlogBytes(maxBytes))
   let note: string
   if (!kept.size) {
     note = `An account can hold ${max} of hands, and these files are bigger than that. Nothing was added.`
@@ -171,7 +182,7 @@ export function capReport(
   } else {
     note =
       `Your most recent hands are kept (${files(kept.size)}), with room left for new ones. ` +
-      `${files(older)} with older hands ${older === 1 ? 'was' : 'were'} left out, because an account holds ${megabytes(backlogBytes(maxBytes))} of past hands.`
+      `${files(older)} with older hands ${older === 1 ? 'was' : 'were'} left out, because an account holds ${past} of past hands.`
   }
   return { maxBytes, usedBytes: fit.usedBytes, keptFiles: kept.size, leftOut: fit.leftOut.length, leftOutRecent: recent, note }
 }

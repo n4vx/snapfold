@@ -6,14 +6,16 @@
 
 import { saveBugReport } from './adminStore'
 import { sendBugReported } from './email'
-import { normaliseEmail } from './store'
+import { normaliseEmail, OWNER_DATA_ID } from './store'
 
 /**
  * Reports emailed in any 24 hours. They come out of the same daily allowance as
  * login codes (see REQUEST_EMAILS_PER_DAY in ./admin.ts), so they must not be
- * able to use it up. Reports themselves are always kept.
+ * able to use it up. Later ones are kept without an email.
  */
 export const BUG_EMAILS_PER_DAY = 20
+/** Reports kept from one account in any 24 hours. The owner's has no limit. */
+export const BUGS_PER_DAY = 20
 export const BUG_TEXT_MAX = 4000
 
 /** One line of something the page sent about itself, or null. */
@@ -36,9 +38,12 @@ export async function reportBug(
     version: line(body.version, 40),
     browser: line(body.browser, 300),
   }
-  const { today } = await saveBugReport(report, BUG_EMAILS_PER_DAY + 1)
+  const kept = await saveBugReport(report, who.dataId === OWNER_DATA_ID ? null : BUGS_PER_DAY, BUG_EMAILS_PER_DAY + 1)
+  if (!kept.saved) {
+    return [429, { error: `You have sent ${BUGS_PER_DAY} reports in the last day, which is the limit. This one was not sent. Try again tomorrow.` }]
+  }
   const inbox = normaliseEmail(process.env.SNAPFOLD_NOTIFY_EMAIL) || normaliseEmail(process.env.SNAPFOLD_OWNER_EMAIL)
-  if (inbox && today <= BUG_EMAILS_PER_DAY) {
+  if (inbox && kept.today <= BUG_EMAILS_PER_DAY) {
     await sendBugReported(inbox, report).catch(err => console.error('bug report: email not sent', err))
   }
   return [200, { ok: true }]

@@ -19,6 +19,8 @@ interface Progress {
   handsDone: number
   handsFailed: number
   handsRemaining: number
+  /** The account has had its grading for today: the rest waits, so stop asking. */
+  limited?: boolean
 }
 
 /** A new account's grading takes about twenty minutes. Asked slowly: each answer reads the account's file list. */
@@ -134,7 +136,7 @@ export default function Upload({ onOpen }: { onOpen: () => void }) {
         if (res?.ok) {
           const s = (await res.json()) as Progress
           if (!stopped) setStatus(s)
-          if (s.handsRemaining === 0) return
+          if (s.handsRemaining === 0 || s.limited) return
         }
       } catch {
         /* a missed poll is not worth saying */
@@ -285,10 +287,10 @@ export default function Upload({ onOpen }: { onOpen: () => void }) {
       {phase === 'sent' && (
         <div className="acct-page">
           <p>
-            {note} {hands != null && `${hands} hands in your account. `}{hands != null && hands > NEWEST_HANDS
+            {note} {hands != null && `${hands} hands in your account. `}{grading?.limited ? 'Your hands are saved.' : hands != null && hands > NEWEST_HANDS
               ? `Your newest ${NEWEST_HANDS.toLocaleString('en')} are being graded now. Older ones are graded when you open them.`
               : 'They are being graded now.'}{' '}
-            You can close this page, or open your hands straight away: reports fill in as grading finishes.
+            You can close this page, or open your hands straight away{grading?.limited ? '.' : ': reports fill in as grading finishes.'}
           </p>
           {grading && (
             <p className="small muted">
@@ -298,7 +300,9 @@ export default function Upload({ onOpen }: { onOpen: () => void }) {
                       ? ' Some hands could not be graded here; they are graded when you open them.'
                       : ''
                   }`
-                : `Grading: ${grading.handsDone} of ${grading.handsTotal} hands.`}
+                : grading.limited
+                  ? `Graded ${grading.handsDone} of ${grading.handsTotal} hands. That is the limit for today: the rest are graded when you open them, or with your next upload tomorrow.`
+                  : `Grading: ${grading.handsDone} of ${grading.handsTotal} hands.`}
             </p>
           )}
           <div>

@@ -125,6 +125,8 @@ export async function acquireLease(id, name, holder, seconds) {
   W().leases[k] = { holder, until: Date.now() + seconds * 1000 }
   return true
 }
+export async function usedToday(id, what) { return touch('usedToday', id).used?.[what] ?? 0 }
+export async function addUsedToday(id, what, n) { const u = (touch('addUsedToday', id).used ??= {}); if (W().countFails && what === 'grade-ms') throw new Error('asleep'); return (u[what] = (u[what] ?? 0) + n) }
 export async function releaseLease(id, name, holder) {
   touch('releaseLease', id)
   const k = id + '|' + name
@@ -140,6 +142,7 @@ export async function readAiKey(id) { const k = touch('readAiKey', id).aiKey; re
 export async function saveAiKey(id, row) { touch('saveAiKey', id).aiKey = { ...row } }
 export async function deleteAiKey(id) { delete touch('deleteAiKey', id).aiKey }
 // Solves as the table keeps them: (account, key), upsert; a list carries summaries only.
+export class SolvesFull extends Error {}
 export async function saveSolve(id, s, spot, result) { (touch('saveSolve', id).solves ??= {})[s.key] = { summary: s, spot, result } }
 export async function listSolves(id, hand) { return Object.values(touch('listSolves', id).solves ?? {}).map(r => r.summary).filter(s => !hand || s.handId === hand) }
 export async function readSolve(id, key) { const r = (touch('readSolve', id).solves ?? {})[key]; return r ? { ...r } : null }
@@ -880,6 +883,47 @@ test('a next run that cannot be started is logged without its credentials, and n
     const sent = JSON.parse(W.asked[0].init.body)
     for (const secret of [SECRET, sent.signature, W.asked[0].init.headers.cookie]) assert.ok(!W.errors.join('\n').includes(secret))
   }, { gradeMs: 700_000, answer: () => ({ status: 508 }) })
+})
+
+test('grading stops at ninety minutes a day, says so, and takes up the rest the next day', async () => {
+  const files = Array.from({ length: 20 }, (_, i) => stored(i + 1, 10))
+  await gradingWorld(files, async W => {
+    W.db.u5.used = { 'grade-ms': 80 * 60_000 }
+    await W.start()
+    assert.equal(W.graded.length, 2, 'ten minutes were left, and the file under way is finished')
+    assert.equal(W.asked.length, 0, 'no next run is asked for')
+    assert.deepEqual(await progress(), { handsTotal: 200, handsDone: 20, handsFailed: 0, handsRemaining: 180, limited: true })
+    // Sending altered files again buys nothing.
+    await W.start()
+    assert.equal(W.graded.length, 2)
+    W.db.u5.used = {} // the next day
+    await W.start()
+    assert.ok(W.graded.length > 2)
+    assert.equal((await progress()).limited, undefined)
+  }, { gradeMs: 400_000 })
+})
+
+test('grades are still published when the time spent could not be counted', async () => {
+  const files = [stored(1, 10), stored(2, 10)]
+  await gradingWorld(files, async W => {
+    W.countFails = true
+    await W.start()
+    assert.equal(W.graded.length, 2)
+    assert.equal(Object.keys(JSON.parse(zlib.gunzipSync(W.db.u5.payloads['analysis.json.gz'].gz)).reports).length, 2)
+  })
+})
+
+test('an account sends 200 uploads a day, his any number, and a refused one says so', async () => {
+  const W = world()
+  const send = (creds, n) => post({ files: { [FILE(n)]: handFile('UP' + n) }, final: false }, creds)
+  for (const id of ['u5', 'me']) (W.db[id] ??= { payloads: {}, coach: {}, history: {}, graded: {}, jobs: {}, v: 1 }).used = { uploads: 199 }
+  assert.equal((await send({ cookie: FRIEND }, 1)).code, 200)
+  const over = await send({ cookie: FRIEND }, 2)
+  assert.equal(over.code, 429)
+  assert.match(over.error, /not added.*tomorrow/)
+  assert.deepEqual(Object.keys(W.db.u5.history), [FILE(1)])
+  assert.equal((await send({ cookie: FRIEND }, 1)).code, 200, 'sending what is already there is not an upload')
+  for (const n of [1, 2, 3]) assert.equal((await send({ cookie: HIM }, n)).code, 200)
 })
 
 test('nobody but the server can ask for the next run', async () => {

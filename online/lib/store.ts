@@ -458,6 +458,7 @@ async function gradedDb() {
       await sql.query(JOBS_SCHEMA)
       await sql.query(HISTORY_FILES_SCHEMA)
       await sql.query(LEASES_SCHEMA)
+      await sql.query(DAILY_USE_SCHEMA)
     })().catch((err: unknown) => {
       gradedReady = null
       throw err
@@ -907,6 +908,46 @@ export async function releaseLease(dataId: DataId, name: string, holder: string)
   own(dataId)
   const sql = await gradedDb()
   await sql.query('delete from account_leases where user_id = $1 and name = $2 and holder = $3', [dataId, name, holder])
+}
+
+/**
+ * What each account has used today (UTC), for the daily limits in limits.ts:
+ * 'grade-ms' is server time spent grading its uploads, 'uploads' is how many it
+ * sent. Its own count, because grade_jobs keeps only the last attempt at a file,
+ * so grading one file over and over would not add up.
+ */
+const DAILY_USE_SCHEMA = `
+  create table if not exists daily_use (
+    user_id text   not null,
+    day     date   not null,
+    what    text   not null,
+    n       bigint not null,
+    primary key (user_id, day, what)
+  )
+`
+const TODAY = `(now() at time zone 'utc')::date`
+export type DailyUse = 'grade-ms' | 'uploads'
+
+export async function usedToday(dataId: DataId, what: DailyUse): Promise<number> {
+  own(dataId)
+  const sql = await gradedDb()
+  const r = rows(await sql.query(`select n from daily_use where user_id = $1 and day = ${TODAY} and what = $2`, [dataId, what]))
+  return Number(r[0]?.n ?? 0)
+}
+
+/** Add to it, and say what it comes to. */
+export async function addUsedToday(dataId: DataId, what: DailyUse, n: number): Promise<number> {
+  own(dataId)
+  const sql = await gradedDb()
+  const r = rows(
+    await sql.query(
+      `insert into daily_use (user_id, day, what, n) values ($1, ${TODAY}, $2, $3::bigint)
+       on conflict (user_id, day, what) do update set n = daily_use.n + excluded.n
+       returning n`,
+      [dataId, what, Math.max(0, Math.round(n))]
+    )
+  )
+  return Number(r[0]?.n ?? 0)
 }
 
 // ── Who may log in ─────────────────────────────────────────────────────────────
@@ -1451,11 +1492,17 @@ const solveSummaryRow = (r: any): SolveSummary => ({
 
 /** What a friend's solves may take in storage, together: hundreds of the largest. */
 export const FRIEND_SOLVE_BYTES = 30 * 1024 * 1024
+/** And how many: as many as the library lists. */
+export const FRIEND_SOLVES = 1000
+
+/** The account's library is full: not a failure of ours, and said as it is. */
+export class SolvesFull extends Error {}
 
 /**
  * Store one solve (already checked and compacted), replacing any with its key.
- * Throws when a friend's library is full. Counted behind a lock per account, so
- * a burst of uploads cannot all pass on the same count.
+ * Throws SolvesFull when a friend's library is full. Its own row is not counted,
+ * so a saved one can be saved again. Behind a lock per account, so a burst of
+ * uploads cannot all pass on the same count.
  */
 export async function saveSolve(dataId: DataId, s: SolveSummary, spot: unknown, result: unknown): Promise<void> {
   const sql = await solvesDb()
@@ -1467,7 +1514,8 @@ export async function saveSolve(dataId: DataId, s: SolveSummary, spot: unknown, 
      select $1::text, $2::text, $3::text, $4::int, $5::text, $6::text, $7::text, $8::text, $9::double precision,
             $10::double precision, $11::boolean, $12::double precision, now(), $13::jsonb, $14::jsonb, $15::text
      where $16::bigint is null
-        or (select coalesce(sum(pg_column_size(spot) + pg_column_size(result)), 0) from solves where user_id = $1 and key <> $2) < $16::bigint
+        or (select coalesce(sum(pg_column_size(spot) + pg_column_size(result)), 0) < $16::bigint and count(*) < $17::int
+              from solves where user_id = $1 and key <> $2)
      on conflict (user_id, key) do update set
        hand_id = excluded.hand_id, step = excluded.step, street = excluded.street, game = excluded.game,
        hero_action = excluded.hero_action, best_action = excluded.best_action, ev_loss_bb = excluded.ev_loss_bb,
@@ -1478,11 +1526,11 @@ export async function saveSolve(dataId: DataId, s: SolveSummary, spot: unknown, 
     [
       own(dataId), s.key, s.handId, s.step, s.street, s.game, s.heroAction, s.bestAction, s.evLossBb,
       s.heroFreq ?? null, s.chipEvOnly, s.exploitability, JSON.stringify(spot), JSON.stringify(result),
-      s.startStreet ?? null, dataId === OWNER_DATA_ID ? null : FRIEND_SOLVE_BYTES,
+      s.startStreet ?? null, dataId === OWNER_DATA_ID ? null : FRIEND_SOLVE_BYTES, FRIEND_SOLVES,
     ]
     ),
   ])
-  if (!rowsOf(res).length) throw new Error('Your solve library is full. Delete some solves first.')
+  if (!rowsOf(res).length) throw new SolvesFull('Your solve library is full. Delete some solves first.')
 }
 
 /** The account's solves, newest first, summaries only — optionally one hand's. */

@@ -58,6 +58,7 @@ export const readHistoryFile = async (id, file) => {
 }
 export const listGraded = async (id, model) => me(id) ?? Object.values(S.graded).filter(r => r.model === model).map(set)
 export const readGraded = async (id, model, file) => { me(id); const r = S.graded[model + '|' + file]; return r ? { ...set(r), hands: r.hands } : null }
+export const usedToday = async () => 0, addUsedToday = async () => 0
 export const readAllGraded = async (id, model) => me(id) ?? Object.values(S.graded).filter(r => r.model === model).map(r => ({ ...set(r), hands: r.hands }))
 export const saveGraded = async (id, model, file, g) => { me(id); S.graded[model + '|' + file] = { model, file, ...g, gradedAt: new Date().toISOString() } }
 export const saveGradedPart = async () => { throw new Error('no parts in these tests') }

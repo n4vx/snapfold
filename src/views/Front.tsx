@@ -121,7 +121,12 @@ function RequestAccess() {
       })
       if (res.ok) return setState('sent')
       const body = await res.json().catch(() => ({}))
-      setError(body.error || 'Your request was not sent. Please try again.')
+      setError(
+        body.error ||
+          (res.status === 429
+            ? 'Too many tries from your connection, so your request was not sent. Wait ten minutes, then try again.'
+            : 'Your request was not sent. Please try again.')
+      )
     } catch {
       setError('Could not reach Snapfold, so your request was not sent. Check your connection and try again.')
     }

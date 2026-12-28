@@ -35,6 +35,8 @@ async function post(payload: object): Promise<{ ok: boolean; error: string | nul
     })
     if (res.ok) return { ok: true, error: null }
     const body = await res.json().catch(() => ({}))
+    // The firewall's own answer (429) has no words for him.
+    if (res.status === 429 && !body.error) return { ok: false, error: 'Too many tries from your connection. Wait ten minutes, then try again.' }
     return { ok: false, error: body.error || `Could not log in (${res.status}).` }
   } catch {
     // The network's fault, not his: say so, or he checks the wrong thing.

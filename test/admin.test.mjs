@@ -41,18 +41,20 @@ export const dropLoginCode = never, invitesLocked = never, recordInviteMiss = ne
 const ADMIN_STORE = `
 const W = globalThis.__admin
 const find = id => W.requests.find(r => r.id === id)
-export const saveAccessRequest = async (email, note, countTo) => {
+export const saveAccessRequest = async (email, note, perDay) => {
+  if (W.requests.length >= perDay) return { state: 'full' }
   if (W.users.has(email) || W.requests.some(r => r.email === email)) return { state: 'known' }
   W.requests.push({ id: String(W.requests.length + 1), email, note, status: 'pending', invitedAt: null })
-  return { state: 'new', today: Math.min(W.requests.length, countTo) }
+  return { state: 'new', today: W.requests.length }
 }
 export const findAccessRequest = async id => (find(id) ? { ...find(id) } : null)
 export const decideAccessRequest = async (id, status) => { find(id).status = status }
 export const markInvited = async id => { find(id).invitedAt = 'now' }
 export const listAccessRequests = async () => W.requests
-export const saveBugReport = async (r, countTo) => {
+export const saveBugReport = async (r, perDay, countTo) => {
+  if (perDay !== null && W.bugs.filter(b => b.dataId === r.dataId).length >= perDay) return { saved: false }
   W.bugs.push({ id: String(W.bugs.length + 1), doneAt: null, ...r })
-  return { today: Math.min(W.bugs.length, countTo) }
+  return { saved: true, today: Math.min(W.bugs.length, countTo) }
 }
 export const listBugReports = async () => W.bugs
 export const setBugDone = async (id, done) => {
@@ -185,12 +187,18 @@ test('nonsense is refused, and a failed email to him does not lose the request',
   assert.equal(W.requests.length, 1)
 })
 
-test('a flood stops emailing him at fifty, and every request is still kept', async () => {
+test('requests stop at two hundred a day, and the form says so whoever asks', async () => {
   reset()
   for (let i = 0; i < 120; i++) assert.equal((await ask(`p${i}@example.com`)).statusCode, 200)
   assert.equal(sent.length, 50)
   assert.equal(W.requests.length, 120)
   assert.equal((await admin(1)).body.waiting, 120)
+  for (let i = 120; i < 200; i++) assert.equal((await ask(`p${i}@example.com`)).statusCode, 200)
+  const late = await ask('late@example.com')
+  assert.equal(late.statusCode, 429)
+  assert.match(late.body.error, /not saved.*tomorrow/)
+  assert.equal(W.requests.length, 200)
+  assert.deepEqual((await ask('friend@example.com')).body, late.body, 'the answer does not say who is known')
 })
 
 test('only his account opens the page or answers a request', async () => {
@@ -237,8 +245,12 @@ test('a bug report is kept, emailed so a reply answers them, and can be marked d
   resendFails = true
   assert.equal((await report(2, { text: 'again' })).statusCode, 200, 'kept even when the email is not sent')
   resendFails = false
-  for (let i = 0; i < 40; i++) await report(2, { text: `n${i}` })
-  assert.equal(W.bugs.length, 42)
+  for (let i = 0; i < 18; i++) assert.equal((await report(2, { text: `n${i}` })).statusCode, 200)
+  const over = await report(2, { text: 'one more' })
+  assert.equal(over.statusCode, 429)
+  assert.match(over.body.error, /20 reports.*not sent/)
+  assert.equal(W.bugs.length, 20)
+  for (let i = 0; i < 25; i++) assert.equal((await report(1, { text: `his ${i}` })).statusCode, 200, 'the owner has no limit')
   assert.ok(sent.length <= 20)
 })
 

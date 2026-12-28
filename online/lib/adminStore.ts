@@ -105,35 +105,35 @@ const requestFrom = (r: any): AccessRequest => ({
 })
 
 /**
- * Keep a request, however many came before it: nobody who asks is turned away.
- * `known` when the address already has an account or already asked, and nothing
- * is written; otherwise `new`, with how many arrived in the last day, this one
- * included (what caps the emails to him). The count stops at `countTo`, so a
- * viral day does not count the whole table once per request.
+ * Keep a request, unless `perDay` were already kept in the last 24 hours: then
+ * `full`, whoever is asking, so the answer does not say whether an address is
+ * known. `known` when the address already has an account or already asked, and
+ * nothing is written; otherwise `new`, with how many arrived in the last day,
+ * this one included (what caps the emails to him). Counted behind a lock, so a
+ * burst cannot all pass on the same count.
  */
 export async function saveAccessRequest(
   email: string,
   note: string | null,
-  countTo: number
-): Promise<{ state: 'new'; today: number } | { state: 'known' }> {
+  perDay: number
+): Promise<{ state: 'new'; today: number } | { state: 'known' } | { state: 'full' }> {
   const sql = await db()
-  const r = rowsOf<any>(
-    await sql.query(
+  const count = `(select count(*)::int from
+         (select 1 from access_requests where created_at > now() - interval '1 day' limit $1::int) t)`
+  const [, before, res] = await sql.transaction([
+    sql.query(`select pg_advisory_xact_lock(hashtext('access-requests'))`),
+    sql.query(`select ${count} as n`, [perDay]),
+    sql.query(
       `insert into access_requests (email, note)
-       select $1::text, $2::text where not exists (select 1 from users where email = $1::text)
+       select $2::text, $3::text
+        where ${count} < $1::int and not exists (select 1 from users where email = $2::text)
        on conflict (email) do nothing returning id`,
-      [normaliseEmail(email), note]
-    )
-  )
-  if (!r[0]) return { state: 'known' }
-  const today = rowsOf<any>(
-    await sql.query(
-      `select count(*)::int as n from
-         (select 1 from access_requests where created_at > now() - interval '1 day' limit $1::int) t`,
-      [countTo]
-    )
-  )
-  return { state: 'new', today: num(today[0]?.n) }
+      [perDay, normaliseEmail(email), note]
+    ),
+  ])
+  const n = num(rowsOf<any>(before)[0]?.n)
+  if (n >= perDay) return { state: 'full' }
+  return rowsOf<any>(res)[0] ? { state: 'new', today: n + 1 } : { state: 'known' }
 }
 
 export async function findAccessRequest(id: string): Promise<AccessRequest | null> {
@@ -181,16 +181,30 @@ export interface BugReport {
   doneAt: string | null
 }
 
-/** Keep a report. `today` counts the last day's, this one included, up to `countTo`. */
+/**
+ * Keep a report, unless this account sent `perDay` in the last 24 hours (null
+ * for no limit): then nothing is written. Counted behind a lock per account.
+ * `today` counts everyone's in the last day, this one included, up to `countTo`.
+ */
 export async function saveBugReport(
   r: { dataId: string } & Omit<BugReport, 'id' | 'createdAt' | 'doneAt'>,
+  perDay: number | null,
   countTo: number
-): Promise<{ today: number }> {
+): Promise<{ saved: false } | { saved: true; today: number }> {
   const sql = await db()
-  await sql.query(
-    `insert into bug_reports (data_id, email, text, page, hand, version, browser) values ($1, $2, $3, $4, $5, $6, $7)`,
-    [asDataId(r.dataId), r.email, r.text, r.page, r.hand, r.version, r.browser]
-  )
+  const id = asDataId(r.dataId)
+  const [, res] = await sql.transaction([
+    sql.query('select pg_advisory_xact_lock(hashtext($1))', [`bugs:${id}`]),
+    sql.query(
+      `insert into bug_reports (data_id, email, text, page, hand, version, browser)
+       select $1::text, $2::text, $3::text, $4::text, $5::text, $6::text, $7::text
+        where $8::int is null
+           or (select count(*) from bug_reports where data_id = $1::text and created_at > now() - interval '1 day') < $8::int
+       returning id`,
+      [id, r.email, r.text, r.page, r.hand, r.version, r.browser, perDay]
+    ),
+  ])
+  if (!rowsOf<any>(res)[0]) return { saved: false }
   const today = rowsOf<any>(
     await sql.query(
       `select count(*)::int as n from
@@ -198,7 +212,7 @@ export async function saveBugReport(
       [countTo]
     )
   )
-  return { today: num(today[0]?.n) }
+  return { saved: true, today: num(today[0]?.n) }
 }
 
 /** Open ones first, newest first. */

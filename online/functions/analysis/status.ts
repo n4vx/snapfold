@@ -12,7 +12,7 @@
 // That once used up a free plan — not the 1.4MB stored, the traffic of
 // reading it — and it is why payloads now carry a `meta` alongside them. A
 // question about the payload must never cost the payload.
-import { deleteSolve, listSolves, loadCoachFile, readPayload, readPayloadMeta, readSolve, saveSolve, type DataId } from '../../lib/store'
+import { deleteSolve, listSolves, loadCoachFile, readPayload, readPayloadMeta, readSolve, saveSolve, SolvesFull, type DataId } from '../../lib/store'
 import { cancelSolve, collectSolves, pollSolve, SolverUnreachable, startSolve } from '../../lib/solveRun'
 import { requireAccount } from '../../lib/account'
 import {
@@ -85,7 +85,12 @@ async function solves(dataId: DataId, req: any, res: any, url: URL) {
     const checked = checkSolveUpload(body, bytes)
     if (!checked.ok) return res.status(/too large/.test(checked.error) ? 413 : 400).json({ error: checked.error })
     const summary = summarizeSolve(checked.upload, new Date().toISOString())
-    await saveSolve(dataId, summary, checked.upload.spot, checked.upload.result)
+    try {
+      await saveSolve(dataId, summary, checked.upload.spot, checked.upload.result)
+    } catch (e) {
+      if (e instanceof SolvesFull) return res.status(409).json({ error: e.message })
+      throw e
+    }
     return res.status(200).json({ summary })
   }
 

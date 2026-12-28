@@ -46,7 +46,8 @@ const acct = (fn, id) => {
 export const OWNER_DATA_ID = 'me'
 export const asDataId = v => v
 export const normaliseEmail = e => String(e ?? '').trim().toLowerCase()
-export async function saveSolve(id, s, spot, result) { acct('saveSolve', id)[s.key] = JSON.stringify({ summary: s, spot, result }) }
+export class SolvesFull extends Error {}
+export async function saveSolve(id, s, spot, result) { if (globalThis.__libraryFull) throw new SolvesFull('Your solve library is full. Delete some solves first.'); acct('saveSolve', id)[s.key] = JSON.stringify({ summary: s, spot, result }) }
 export async function listSolves(id, hand) {
   return Object.values(acct('listSolves', id)).map(r => JSON.parse(r).summary).filter(s => !hand || s.handId === hand)
 }
@@ -286,6 +287,18 @@ test('a friend’s library is the friend’s: his solves are invisible, and hers
   assert.deepEqual((await call(HIM)).body.items.map(s => s.key), ['his-key'])
 })
 
+test('a full library is said to be full, not a server error', async () => {
+  world()
+  globalThis.__libraryFull = true
+  try {
+    const r = await call(FRIEND, { method: 'POST', body: upload('k1') })
+    assert.equal(r.statusCode, 409)
+    assert.match(r.body.error, /library is full/)
+  } finally {
+    delete globalThis.__libraryFull
+  }
+})
+
 // ── the store's own SQL ────────────────────────────────────────────────────────
 
 test('the store: every statement is scoped to the account, upserts by key, and lists without the result', async () => {
@@ -318,9 +331,10 @@ test('the store: every statement is scoped to the account, upserts by key, and l
   }
   assert.ok(globalThis.__sql.some(q => /create table if not exists solves/.test(q.text)))
   // A friend's library has a size limit, the owner's does not, and a full one says so.
-  assert.equal(solveSql[0].params.at(-1), store.FRIEND_SOLVE_BYTES)
+  assert.deepEqual(solveSql[0].params.slice(-2), [store.FRIEND_SOLVE_BYTES, 1000])
+  assert.match(solveSql[0].text, /count\(\*\) < \$17::int\s+from solves where user_id = \$1 and key <> \$2/, 'a saved one can be saved again')
   await store.saveSolve('me', s, {}, {})
-  assert.equal(globalThis.__sql.at(-1).params.at(-1), null)
+  assert.equal(globalThis.__sql.at(-1).params.at(-2), null)
   globalThis.__full = true
   await assert.rejects(store.saveSolve('u5', s, {}, {}), /library is full/)
   delete globalThis.__full

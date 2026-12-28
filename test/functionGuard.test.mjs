@@ -44,7 +44,7 @@ const stubStore = {
           releaseLoginSend = unused, saveLoginCode = unused, spendLoginAttempt = unused, dropLoginCode = unused,
           touchUser = unused, adminDb = unused,
           readAiKey = unused, saveAiKey = unused, deleteAiKey = unused, reserveKeyCheck = unused,
-          saveSolve = unused, listSolves = unused, readSolve = unused, deleteSolve = unused,
+          saveSolve = unused, SolvesFull = Error, listSolves = unused, readSolve = unused, deleteSolve = unused,
           reserveSolveRun = unused, setSolveRunCall = unused, finishSolveRun = unused, openSolveCalls = async () => [], solvesStamp = async () => "0@", runningCallFor = async () => null
       `,
     }))

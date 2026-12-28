@@ -330,7 +330,7 @@ test('the server publishes either model — v2 live, v1 for rollback', async () 
           'listGraded', 'readAllGraded', 'readGraded', 'readPayload', 'saveGraded', 'saveGradedPart', 'savePayload',
           'startJob', 'finishJob', 'listOpenJobs', 'jobsFor',
           'listHistoryFiles', 'historyFileKey', 'readHistoryFile',
-          'findUserById', 'touchUser', 'acquireLease', 'releaseLease',
+          'findUserById', 'touchUser', 'acquireLease', 'releaseLease', 'addUsedToday', 'usedToday',
         ].map(n => `export const ${n} = async () => { throw new Error('storage touched') }`).join('\n') +
           `\nexport const OWNER_DATA_ID = 'me'\nexport const asDataId = v => v`,
         loader: 'js',
