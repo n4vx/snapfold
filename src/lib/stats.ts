@@ -24,6 +24,9 @@ export interface HandStat {
   passActions: number // postflop calls
 }
 
+/** The street an action's bets belong to. buildReplay (replay.ts) reads it the same way. */
+const bettingStreet = (street: string) => (street === 'blinds' ? 'preflop' : street)
+
 export function handStats(hands: Hand[], hero: HeroRef): HandStat[] {
   const aliases = heroAliases(hero)
   const out: HandStat[] = []
@@ -103,9 +106,11 @@ export function handStats(hands: Hand[], hero: HeroRef): HandStat[] {
         case 'check':
           break
       }
-      // raise "to" amounts only matter within a street — reset on street change
+      // raise "to" amounts only matter within a street — reset on street change.
+      // The blinds are the start of preflop, not a street before it: a raise "to"
+      // includes the blind already posted, and wiping it charged him twice.
       const next = h.actions[ai + 1]
-      if (next && next.street !== a.street) {
+      if (next && bettingStreet(next.street) !== bettingStreet(a.street)) {
         for (const k of Object.keys(streetBets)) delete streetBets[k]
       }
     }

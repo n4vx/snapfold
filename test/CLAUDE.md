@@ -71,6 +71,8 @@ wrong in a way that did not throw, and the header says which:
   debatable because the spot fell through the chart. Grading 1.1.
 - `coachVerdict.test.mjs` — a verdict the coach changed counts everywhere, keeps
   the app's grade beside it, and cannot overrule a solve.
+- `blindRaise.test.mjs` — a preflop raise from the blinds was charged the blind twice,
+  so the result shown was one blind below what the replayer did to the stack.
 - `emailLogin.test.mjs` — the emailed-code login: a code works only in the
   browser that asked for it, a stranger's guesses never burn his, and the lock
   reads the path the router serves. `/%61pi/data` once walked past it.
