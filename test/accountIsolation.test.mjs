@@ -96,6 +96,7 @@ export async function readAllGraded(id, model) {
 }
 export async function saveGraded(id, model, file, g) { touch('saveGraded', id).graded[model + '|' + file] = { ...g, gradedAt: new Date().toISOString() } }
 export async function saveGradedPart(id, model, file, part, parts, g) { (touch('saveGradedPart', id).parts ??= {})[[model, file, part].join('|')] = { model, file, part, parts, ...g, gradedAt: new Date().toISOString() } }
+export async function staleGrades(id, files) { const d = touch('staleGrades', id); for (const [k, r] of Object.entries(d.graded)) if (files.includes(k.slice(k.indexOf('|') + 1))) r.sourceKey = '' }
 export async function startJob(id, model, file, part, parts, startedAt) {
   touch('startJob', id).jobs[[model, file, part, parts].join('|')] = { model, file, part, parts, state: 'running', startedAt, finishedAt: null, error: null, hands: null, failed: null, ms: null, slowest: null }
 }
@@ -690,6 +691,74 @@ test('his account is asked for everything, in the order offered, with no word of
     const plan = await post({ manifest: { [OCT(1)]: 500, [OCT(2)]: 500 } }, { authorization: BEARER })
     assert.deepEqual(plan, { code: 200, need: [OCT(1), OCT(2)], known: 1 })
   })
+})
+
+/** One invented GGPoker cash hand: hero steals the blinds. `broken` prints a pot that does not add up. */
+const ggHand = (n, broken = false) => `Poker Hand #HD${n}: Hold'em No Limit ($0.05/$0.1) - 2026/10/02 20:00:${String(n % 60).padStart(2, '0')}
+Table 'NLHBlue1' 3-max Seat #1 is the button
+Seat 1: Hero ($10 in chips)
+Seat 2: aaaa1111 ($10 in chips)
+Seat 3: bbbb2222 ($10 in chips)
+aaaa1111: posts small blind $0.05
+bbbb2222: posts big blind $0.1
+*** HOLE CARDS ***
+Dealt to Hero [Ah Kd]
+Hero: raises $0.2 to $0.3
+aaaa1111: folds
+bbbb2222: folds
+Uncalled bet ($0.2) returned to Hero
+Hero collected $0.25 from pot
+*** SUMMARY ***
+Total pot $${broken ? '9' : '0.25'} | Rake $0 | Jackpot $0 | Bingo $0 | Fortune $0 | Tax $0
+`
+
+test('a GGPoker upload says what was in it, and a file read better today is taken again', async () => {
+  const W = world()
+  const A = 'ggpoker/GG20261002-2000 - a.txt'
+  const B = 'ggpoker/GG20261002-2100 - b.txt'
+  const a = ggHand(101) + '\n' + ggHand(102)
+  const b = ggHand(102) + '\n' + ggHand(103) + '\n' + ggHand(104, true)
+  const first = await post({ files: { [A]: a }, final: false, counts: true })
+  assert.deepEqual([first.seenHands, first.newHands, first.unreadHands], [2, 2, 0])
+  const plan = await post({ manifest: sizesOf({ [A]: a, [B]: b }) })
+  assert.deepEqual([plan.need, plan.knownHands], [[B], 2])
+  const second = await post({ files: { [B]: b }, final: true, counts: true })
+  assert.deepEqual([second.seenHands, second.newHands, second.unreadHands, second.hands], [3, 1, 1, 3])
+  await Promise.all(W.after)
+
+  // As if it was sent when the parser could read only one of its hands.
+  const db = W.db.u5
+  db.history[A].hands = 1
+  assert.ok(db.graded['v2|' + A])
+  assert.deepEqual((await post({ manifest: sizesOf({ [A]: a }) })).need, [A])
+  assert.equal((await post({ files: { [A]: a }, final: false, counts: true })).added, 1)
+  assert.equal(db.graded['v2|' + A].sourceKey, '', 'to be graded again, but shown until then')
+  assert.equal(db.history[A].hands, 2)
+  assert.deepEqual((await post({ manifest: sizesOf({ [A]: a }) })).need, [], 'once')
+  await Promise.all(W.after)
+  assert.notEqual(db.graded['v2|' + A].sourceKey, '', 'and then it was')
+
+  // An older file that reads better today adds to the account, not to what this upload brought.
+  const p = db.payloads['data.json.gz']
+  const data = JSON.parse(zlib.gunzipSync(p.gz).toString('utf8'))
+  p.gz = zlib.gzipSync(JSON.stringify({ ...data, hands: data.hands.slice(1) }))
+  const C = 'ggpoker/GG20261002-2200 - c.txt'
+  const third = await post({ files: { [C]: ggHand(105) }, final: true, counts: true })
+  assert.deepEqual([third.seenHands, third.newHands, third.hands], [1, 1, 4])
+  const held = await post({ manifest: sizesOf({ [B]: b }), counts: true })
+  assert.deepEqual([held.knownHands, held.knownUnread], [3, 1])
+  await Promise.all(W.after)
+})
+
+test('a Winamax upload is counted for the page, and not for the Mac app, which never asks', async () => {
+  const W = world()
+  const files = { [OCT(1)]: octFile(1) }
+  const sent = await post({ files, final: false, counts: true })
+  assert.deepEqual([sent.newHands, sent.unreadHands, sent.newHands], [sent.hands, 0, sent.seenHands])
+  assert.equal((await post({ manifest: sizesOf(files), counts: true })).knownHands, sent.hands)
+  assert.equal('knownHands' in (await post({ manifest: sizesOf(files) })), false)
+  assert.equal('newHands' in (await post({ files: { [OCT(2)]: octFile(2) }, final: false })), false)
+  await Promise.all(W.after)
 })
 
 test('a last batch with nothing in it still starts the grading of the ones before', async () => {

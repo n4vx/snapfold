@@ -27,7 +27,7 @@ await esbuild.build({
   bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
 })
 const { onSite, pickSite, sitesIn, nameFiles, newestFirst, money, fmtAmount } = await import(out)
-const { handStats, buildReplay, gameOf, villainStats, positionsForHand } = await engine()
+const { handStats, buildReplay, buildReport, gameOf, villainStats, positionsForHand } = await engine()
 
 const seats = `Seat 1: Hero ($10 in chips)
 Seat 2: aaaa1111 ($10 in chips)
@@ -72,6 +72,23 @@ test('an uncalled bet comes back: a steal wins the blinds, not minus the raise',
   const h = one(steal())
   near(net(h), 0.15)
   near(buildReplay(h).at(-1).stacks.Hero, 10.15)
+})
+
+test('straddles are money posted, as totals, and nothing before the flop is graded', () => {
+  // Hero straddles twice (0.2, then 0.4 in all), the big blind to 0.8. The pot check holds the reading.
+  const h = one(
+    cash({ play: 'Hero: calls $0.4\naaaa1111: folds\nbbbb2222: checks\n*** FLOP *** [2c 7d 9h]\nbbbb2222: checks\nHero: bets $1\nbbbb2222: folds\nUncalled bet ($1) returned to Hero\n*** SHOWDOWN ***\nHero collected $1.65 from pot', end: kept('1.65') })
+      .replace('*** HOLE', 'Hero: straddle $0.2\nHero: straddle $0.4\nbbbb2222: straddle $0.8\n*** HOLE')
+  )
+  assert.equal(h.straddle, 0.8)
+  near(net(h), 0.85)
+  assert.deepEqual(positionsForHand(h), { Hero: 'BTN', aaaa1111: 'SB', bbbb2222: 'BB' }, 'a straddle moves no seat')
+  const snaps = buildReplay(h)
+  near(snaps.at(-1).stacks.Hero, 10.85)
+  const [pre, flop] = buildReport(h, snaps).decisions
+  assert.deepEqual([pre.street, pre.verdict, pre.solution.source], ['preflop', 'good', 'unsolved'])
+  assert.match(pre.advice.headline, /not graded/)
+  assert.notEqual(flop.solution.source, 'unsolved')
 })
 
 test('a cash drop is dead money in the pot, like an Escape bonus', () => {

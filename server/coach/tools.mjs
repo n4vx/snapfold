@@ -562,6 +562,9 @@ const handTool = tool({
         ? `${hand.site === 'ggpoker' ? 'A cash drop' : 'An Escape bonus'} of ${hand.escapePot}${hand.currency} (${n1(hand.escapePot / hand.bb)}bb) was in the pot before the blinds — the room's money, nobody's bet. ` +
           `It made calling and stealing cheaper than the bet sizes alone suggest, and it is inside the winner's result: the net above includes it.`
         : '',
+      hand.straddle && hand.bb
+        ? `Straddled pot: ${hand.straddle}${hand.currency} (${n1(hand.straddle / hand.bb)}bb) to enter instead of one big blind. The app does not grade preflop decisions in it, so a preflop verdict here says nothing.`
+        : '',
       block,
       cached ? '' : '(no precomputed analysis for this hand — the verdicts above are chart-graded only, and the Review screen may differ)',
       solvesError()

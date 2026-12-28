@@ -197,7 +197,7 @@ export async function nashGradeFor(
   snaps: Snapshot[],
   d: DecisionPoint
 ): Promise<NashGrade | null> {
-  if (!hand.heroCards) return null
+  if (!hand.heroCards || hand.straddle) return null // a straddle is a blind this model has no seat for
   const [c1, c2] = hand.heroCards.map(cardToInt)
   const idx = comboIndexOf(c1, c2)
   if (idx < 0) return null

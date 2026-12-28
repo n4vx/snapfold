@@ -199,7 +199,7 @@ const SOURCE_HELP: Record<SolutionSource, string> = {
     'equilibrium spots: treat a disagreement here as worth thinking about, not as proof.',
   heuristic:
     'Charts and rules of thumb, not a solve. Useful guidance, but no EV behind it — treat a disagreement here as a prompt to think, not proof you were wrong.',
-  unsolved: 'No engine can answer this one properly yet (multiway postflop). Shown for context only.',
+  unsolved: 'No engine can answer this one properly yet (multiway after the flop, or a straddled pot before it). Shown for context only.',
 }
 
 /**

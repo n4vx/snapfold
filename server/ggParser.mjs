@@ -8,6 +8,7 @@
 //   - the player is always "Hero" and everyone else is a code;
 //   - a file is written NEWEST HAND FIRST;
 //   - an uncalled bet is handed back on its own line and is not in the pot;
+//   - players can straddle, more than once, and the amount is the new total;
 //   - a board can be run twice, and an all-in can be cashed out;
 //   - times carry no zone. They are read as UTC, like Winamax's.
 //
@@ -39,6 +40,7 @@ const RE = {
   cashDrop: re(String.raw`^Cash Drop to Pot : total ${MONEY}`),
   sb: re(String.raw`^(.+?): posts (?:the )?small blind ${MONEY}`),
   bb: re(String.raw`^(.+?): posts (?:the )?big blind ${MONEY}`),
+  straddle: re(String.raw`^(.+?): straddles? ${MONEY}( and is all-in)?$`),
   fold: /^(.+?): folds\b/,
   check: /^(.+?): checks\b/,
   call: re(String.raw`^(.+?): calls ${MONEY}( and is all-in)?$`),
@@ -107,6 +109,7 @@ function parseHand(block, file) {
   const shown = []
   const returned = []
   const cashouts = []
+  const posted = {} // blinds and straddles so far, per player
   const act = (type, m, more = {}) => hand.actions.push({ street, type, player: m[1], ...more })
   let m
   for (const line of lines.slice(1)) {
@@ -141,8 +144,17 @@ function parseHand(block, file) {
     else if ((m = line.match(RE.returned))) returned.push({ player: m[2], amount: num(m[1]) })
     else if ((m = line.match(RE.shows))) shown.push({ player: m[1], cards: cards(m[2]), desc: m[3] || null })
     else if ((m = line.match(RE.ante))) act('ante', m, { amount: num(m[2]) })
-    else if ((m = line.match(RE.sb))) act('sb', m, { amount: num(m[2]) })
-    else if ((m = line.match(RE.bb))) act('bb', m, { amount: num(m[2]), oop: false })
+    else if ((m = line.match(RE.sb))) { posted[m[1]] = num(m[2]); act('sb', m, { amount: num(m[2]) }) }
+    else if ((m = line.match(RE.bb))) { posted[m[1]] = (posted[m[1]] ?? 0) + num(m[2]); act('bb', m, { amount: num(m[2]), oop: false }) }
+    else if ((m = line.match(RE.straddle))) {
+      // Written as what the player now has in front ("straddle $0.4" after $0.2 is
+      // $0.2 more). Kept as a blind that is not THE big blind, which is what `oop`
+      // means everywhere: it is money posted, not a decision, and moves no seat.
+      const to = num(m[2])
+      act('bb', m, { amount: round(to - (posted[m[1]] ?? 0)), oop: true })
+      posted[m[1]] = to
+      hand.straddle = Math.max(hand.straddle ?? 0, to)
+    }
     else if ((m = line.match(RE.raise))) act('raise', m, { amount: num(m[2]), to: num(m[3]), allIn: !!m[4] })
     else if ((m = line.match(RE.call))) act('call', m, { amount: num(m[2]), allIn: !!m[3] })
     else if ((m = line.match(RE.bet))) act('bet', m, { amount: num(m[2]), allIn: !!m[3] })

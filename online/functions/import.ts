@@ -76,6 +76,7 @@ import {
   releaseLease,
   saveHistoryFiles,
   savePayload,
+  staleGrades,
   type DataId,
 } from '../lib/store'
 import { requireAccount } from '../lib/account'
@@ -84,7 +85,7 @@ import { GRADE_BUDGET_MS, gradePending } from '../lib/gradeRun'
 import { FRIEND_MAX_FILES, FRIEND_UPLOADS_PER_DAY, friendMaxBytes } from '../lib/limits'
 import { parseHandFile, parseHistoryDirs, parseTournamentSummary } from '../../server/parser.mjs'
 import { sourceKeyOf } from '../../server/analyze.mjs'
-import { accountsByHero, capReport, fitMostRecent, megabytes } from '../../src/lib/historyFiles'
+import { accountsByHero, capReport, fitMostRecent, GG_FOLDER, megabytes } from '../../src/lib/historyFiles'
 
 const HISTORY = 'history.json.gz'
 const DATA = 'data.json.gz'
@@ -167,6 +168,25 @@ function reparse(raw: Files) {
   }
 }
 
+/**
+ * A stored GGPoker file that today's parser reads more hands in than it did when
+ * it was sent. GG's format is undocumented, so the parser learns new lines; dropping
+ * the same zip again is then how the missing hands get in. Only for GGPoker.
+ */
+const readsMore = (key: string, text: string, handsThen: number | undefined) =>
+  handsThen !== undefined && (ggRead(key, text)?.hands.length ?? 0) > handsThen
+
+/** A GGPoker hands file through today's parser; null for anything else. */
+const ggRead = (key: string, text: string) =>
+  key.startsWith(`${GG_FOLDER}/`) && !key.endsWith('_summary.txt') ? parseHandFile(text, key.slice(key.indexOf('/') + 1)) : null
+
+/**
+ * Hands per stored file. Read only for the upload page, which says what was in an
+ * upload (`counts: true`), or when GGPoker files are offered: the Mac app syncs often and needs neither.
+ */
+const storedHands = async (dataId: DataId, keys: string[], counts: boolean): Promise<Map<string, number>> =>
+  counts || keys.some(k => k.startsWith(`${GG_FOLDER}/`)) ? new Map((await listHistoryFiles(dataId)).map(f => [f.file, f.hands])) : new Map()
+
 /** Bytes per stored file: the per-file rows, plus anything only the payload has. */
 async function heldBytes(dataId: DataId, stored: Files): Promise<Map<string, number>> {
   const held = new Map((await listHistoryFiles(dataId)).map(f => [f.file, f.bytes]))
@@ -194,10 +214,20 @@ export default async function handler(req: any, res: any) {
     if (body.manifest && typeof body.manifest === 'object') {
       const stored = (await readPayload<Files>(dataId, HISTORY)) ?? {}
       const manifest = body.manifest as Record<string, number>
+      const handsOf = await storedHands(dataId, Object.keys(body.manifest), body.counts === true)
       let need: string[] = []
+      // Hands in the offered files that are already here unchanged, and how many of them cannot be read
+      // (known for GGPoker only: those are few enough to read again here).
+      let knownHands = 0
+      let knownUnread = 0
       for (const [key, size] of Object.entries(manifest)) {
         const have = stored[key]
-        if (have === undefined || Buffer.byteLength(have, 'utf8') !== Number(size)) need.push(key)
+        if (have === undefined || Buffer.byteLength(have, 'utf8') !== Number(size) || readsMore(key, have, handsOf.get(key))) need.push(key)
+        else {
+          const read = ggRead(key, have)
+          knownHands += read ? read.hands.length + read.unread : handsOf.get(key) ?? 0
+          knownUnread += read?.unread ?? 0
+        }
       }
       // Ask only for what the account has room for.
       let cap = null
@@ -219,7 +249,7 @@ export default async function handler(req: any, res: any) {
       ) {
         gradeLater(dataId)
       }
-      return res.status(200).json({ need, known: Object.keys(stored).length, ...(cap ? { cap } : {}) })
+      return res.status(200).json({ need, known: Object.keys(stored).length, ...(knownHands ? { knownHands, knownUnread } : {}), ...(cap ? { cap } : {}) })
     }
 
     // ——— step two: take the files and rebuild ———
@@ -231,7 +261,7 @@ export default async function handler(req: any, res: any) {
     const lock = await lockImports(dataId)
     if (!lock) return res.status(409).json(BUSY)
     try {
-      return await takeFiles(dataId, owner, incoming, body.final, sentBy(req), res)
+      return await takeFiles(dataId, owner, incoming, body.final, sentBy(req), res, body.counts === true)
     } finally {
       await releaseLease(dataId, 'import', lock).catch(() => {})
     }
@@ -244,17 +274,23 @@ export default async function handler(req: any, res: any) {
 const sentBy = (req: any): 'app' | 'site' => (/^Snapfold-Mac\//.test(String(req.headers?.['user-agent'] ?? '')) ? 'app' : 'site')
 
 /** Step two, under the account's import lease: merge, check the cap, rebuild, store. */
-async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final: unknown, via: 'app' | 'site', res: any) {
+async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final: unknown, via: 'app' | 'site', res: any, counts: boolean) {
   // Read inside the lease: a copy read before it could predate the upload
   // that held it, and writing that back would drop its files.
   const stored = (await readPayload<Files>(dataId, HISTORY)) ?? {}
 
+  const handsOf = await storedHands(dataId, Object.keys(incoming), false)
+  const reread: string[] = []
   let texts: [string, string][] = []
   for (const [key, text] of Object.entries(incoming)) {
     // The key becomes a storage path and a hand id's file field, so it is
     // checked rather than trusted.
     if (typeof text !== 'string' || key.includes('..') || key.startsWith('/')) continue
     if (stored[key] !== text) texts.push([key, text])
+    else if (readsMore(key, text, handsOf.get(key))) {
+      texts.push([key, text])
+      reread.push(key)
+    }
   }
   // The last batch can bring nothing new and still be the one that was to start
   // the grading of those before it.
@@ -296,10 +332,18 @@ async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final:
 
   // Hands and results that could not be read, so the upload can say so.
   let unread = 0
+  let unreadHands = 0
+  let seenHands = 0 // every hand in these files, read or not
+  const ids = new Set<string>()
   const changed = texts.map(([key, text]) => {
     const name = key.slice(key.indexOf('/') + 1)
     const summary = name.endsWith('_summary.txt')
     const read = summary ? null : parseHandFile(text, name)
+    if (read) {
+      unreadHands += read.unread
+      seenHands += read.hands.length + read.unread
+      if (counts) for (const h of read.hands) ids.add(h.id)
+    }
     unread += read ? read.unread : parseTournamentSummary(text, name) ? 0 : 1
     return {
       file: key,
@@ -310,10 +354,14 @@ async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final:
   })
   for (const [key, text] of texts) stored[key] = text
 
+  // Which of these hands are new. By id: the total also grows when an older file
+  // is read better than it was, and those hands were not in this upload.
+  if (ids.size) for (const h of (await readPayload<{ hands: { id: string }[] }>(dataId, DATA))?.hands ?? []) ids.delete(h.id)
   const data = reparse(stored)
   await writePayload(dataId, HISTORY, stored, { via }) // `via` is what the admin page shows as the last upload
   // One row per changed file too: the server grades from history_files,
   // never from the payload above — see online/lib/store.ts.
+  await staleGrades(dataId, reread) // first: once the new count is saved, nothing would ask for this again
   await saveHistoryFiles(dataId, changed)
   await writePayload(dataId, DATA, data, { hands: data.hands.length, tournaments: data.tournaments.length })
 
@@ -328,6 +376,7 @@ async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final:
     tournaments: data.tournaments.length,
     duplicates: data.duplicates,
     unread,
+    ...(counts ? { unreadHands, seenHands, newHands: data.hands.filter((h: { id: string }) => ids.has(h.id)).length } : {}),
     ...(owner ? {} : { grading }),
     ...(cap ? { cap } : {}),
   })

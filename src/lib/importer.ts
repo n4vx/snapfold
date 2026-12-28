@@ -19,6 +19,10 @@ export interface ImportResult {
   site?: Site
   /** Hands or results in those files that the server could not read. */
   unread?: number
+  /** Hands in everything handed over: new to the account, already there, and not readable. */
+  counts?: { total: number; added: number; already: number; unread: number; /** Of `unread`, those in files sent just now. */ unreadSent: number; /** Tournament results sent just now and read. */ results: number }
+  /** The server started grading them. Not so for the owner's account, which his Mac grades. */
+  grading?: boolean
   /** Set when the account's size limit left files out: the server's own sentence. */
   capNote?: string
 }
@@ -212,11 +216,14 @@ export async function sendFiles(found: Found[]): Promise<ImportResult> {
   const manifest: Record<string, number> = {}
   for (const [key, file] of Object.entries(files)) manifest[key] = file.size
 
-  const plan = await post({ manifest })
+  const plan = await post({ manifest, counts: true })
   const need: string[] = plan.need ?? []
   let capNote: string | undefined = plan.cap?.note
+  const known: number = plan.knownHands ?? 0
+  const knownUnread: number = plan.knownUnread ?? 0
+  const site: Site = names.some(k => k.startsWith(`${GG_FOLDER}/`)) ? 'ggpoker' : 'winamax'
   if (!need.length) {
-    return { scanned: names.length, sent: 0, note: capNote ? undefined : 'Already up to date.', capNote }
+    return { scanned: names.length, sent: 0, note: capNote ? undefined : 'Already up to date.', capNote, site, counts: { total: known, added: 0, already: known - knownUnread, unread: knownUnread, unreadSent: 0, results: 0 } }
   }
 
   // Batched, because a serverless request body has a ceiling and a season's
@@ -225,16 +232,25 @@ export async function sendFiles(found: Found[]): Promise<ImportResult> {
   const LIMIT = 3_000_000
   let sent = 0
   let unread = 0
+  let unreadHands = knownUnread
+  let seen = 0
+  let added = 0
+  const results = need.filter(k => k.endsWith('_summary.txt')).length
   let last: any = null
+  let grading = false
   let batch: Record<string, string> = {}
   let bytes = 0
   const flush = async (final: boolean) => {
-    const answer = await post({ files: batch, final })
+    const answer = await post({ files: batch, final, counts: true })
     // The limit can still bite here: another upload took the room meanwhile.
     if (answer.cap) capNote = answer.cap.note
     sent += Object.keys(batch).length - (answer.cap?.leftOut ?? 0)
     if (answer.hands != null) last = answer
+    grading ||= !!answer.grading
     unread += answer.unread ?? 0
+    unreadHands += answer.unreadHands ?? 0
+    seen += answer.seenHands ?? 0
+    added += answer.newHands ?? 0
     batch = {}
     bytes = 0
   }
@@ -250,8 +266,10 @@ export async function sendFiles(found: Found[]): Promise<ImportResult> {
     scanned: names.length,
     sent,
     hands: last?.hands,
+    grading,
     tournaments: last?.tournaments,
     unread,
+    counts: { total: known + seen, added, already: Math.max(0, known + seen - added - unreadHands), unread: unreadHands, unreadSent: unreadHands - knownUnread, results: Math.max(0, results - (unread - (unreadHands - knownUnread))) },
     site: need.some(k => k.startsWith(`${GG_FOLDER}/`)) ? 'ggpoker' : 'winamax',
     capNote,
   }

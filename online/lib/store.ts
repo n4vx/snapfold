@@ -621,6 +621,19 @@ export async function saveGraded(dataId: DataId, model: string, file: string, g:
 }
 
 /**
+ * Mark these files' grades as out of date: the same text now reads as more hands.
+ * They keep showing until a new grading replaces them, which for a file outside
+ * the newest hands may be never.
+ */
+export async function staleGrades(dataId: DataId, files: string[]): Promise<void> {
+  own(dataId)
+  if (!files.length) return
+  const sql = await gradedDb()
+  await sql.query("update graded_parts set source_key = '' where user_id = $1 and file = any($2::text[])", [dataId, files])
+  await sql.query("update graded_files set source_key = '' where user_id = $1 and file = any($2::text[])", [dataId, files])
+}
+
+/**
  * Store one part of a file's grades.
  *
  * Rows of the same file from a different split are deleted: their edges are
@@ -832,7 +845,8 @@ export async function readHistoryFile(dataId: DataId, file: string): Promise<{ t
 
 /**
  * Store exports, one row each, replacing a file's row when its text changed.
- * Same statement as scripts/upload-hands.mjs's — the two writers of this
+ * Also when only its hand count did: a GGPoker file read better than before.
+ * Otherwise the same statement as scripts/upload-hands.mjs's — the two writers of this
  * table — which name each other.
  */
 export async function saveHistoryFiles(
@@ -848,7 +862,7 @@ export async function saveHistoryFiles(
      on conflict (user_id, file) do update set
        source_key = excluded.source_key, hand_count = excluded.hand_count, bytes = excluded.bytes,
        content = excluded.content, updated_at = now()
-     where history_files.source_key <> excluded.source_key`,
+     where history_files.source_key <> excluded.source_key or history_files.hand_count <> excluded.hand_count`,
     [
       dataId,
       files.map(f => f.file),

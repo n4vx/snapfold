@@ -184,6 +184,13 @@ export function judgeDecision(tone: Advice['tone'], actionType: string, allIn: b
   }
 }
 
+/** What is said before the flop in a straddled hand, instead of a chart's opinion. */
+const straddledAdvice = (to: string): Advice => ({
+  headline: 'Straddled pot: not graded before the flop',
+  detail: [`The straddle made it ${to} to enter, and the charts are for normal blinds. It is not counted against you.`],
+  tone: 'mixed',
+})
+
 const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0)
 
 /**
@@ -293,7 +300,9 @@ export function buildReport(hand: Hand, snaps: Snapshot[], reads?: OpponentReads
     }
     if (street === 'preflop') {
       return {
-        text: limps > 0 ? `${limps} limper${limps > 1 ? 's' : ''}` : 'folded to you',
+        text:
+          (hand.straddle ? `straddled to ${fmtAmt(hand.straddle)}` : '') +
+          (limps > 0 ? `${hand.straddle ? ' · ' : ''}${limps} limper${limps > 1 ? 's' : ''}` : hand.straddle ? '' : 'folded to you'),
         aggressorPos: null, aggressorName: null, aggrRaiseNumber: 0, totalRaises,
       }
     }
@@ -466,7 +475,7 @@ export function buildReport(hand: Hand, snaps: Snapshot[], reads?: OpponentReads
       let advice: Advice
       let reAdvise: ((equityVsRandom: number) => Advice) | null = null
       if (s.street === 'preflop') {
-        advice = preflopAdvice(input)
+        advice = hand.straddle ? straddledAdvice(fmtAmt(hand.straddle)) : preflopAdvice(input)
       } else {
         const made = boardInts.length >= 3
           ? CAT_NAMES[categoryOf(evaluate7([...heroInts, ...boardInts]))]
@@ -517,10 +526,14 @@ export function buildReport(hand: Hand, snaps: Snapshot[], reads?: OpponentReads
         }
       }
 
-      const solution = solutionFromAdvice(advice)
+      // No chart and no solve knows a straddle, so nothing is claimed and nothing marked down.
+      const ungraded = s.street === 'preflop' && !!hand.straddle
+      const solution: Solution = ungraded ? { source: 'unsolved', note: advice.detail[0], actions: [] } : solutionFromAdvice(advice)
       const taken = actionKindOf(s.action.type, !!s.action.allIn)
       const grade = gradeAction(solution, taken)
-      const verdict: Verdict = grade.graded
+      const verdict: Verdict = ungraded
+        ? 'good'
+        : grade.graded
         ? grade.verdict
         : capVerdict(
             judgeDecision(advice.tone, s.action.type, !!s.action.allIn),

@@ -37,6 +37,7 @@ export default function Settings({ onOpenHands, history }: { onOpenHands: () => 
   const [changing, setChanging] = useState(false)
   const [bugOpen, setBugOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [uploaded, setUploaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const remove = async () => {
@@ -235,10 +236,11 @@ export default function Settings({ onOpenHands, history }: { onOpenHands: () => 
             <h3 id="st-history">Hand history</h3>
             {history && (
               <>
-                <p>
+                {/* After an upload the old count would sit above the new one. */}
+                {!uploaded && <p>
                   {history.hands.toLocaleString()} {SITE_NAME[history.site]} hands in your account.
                   {!history.hosted && ' New hands are picked up on their own; Refresh is for when you do not want to wait.'}
-                </p>
+                </p>}
                 {!history.hosted && (
                   <div className="st-actions">
                     <button className="btn" onClick={history.onRefresh} disabled={history.refreshing}>
@@ -271,7 +273,7 @@ export default function Settings({ onOpenHands, history }: { onOpenHands: () => 
               </div>
             )}
             <h4 className="st-sub">Upload hands</h4>
-            <Upload key={history?.site} onOpen={onOpenHands} site={history?.site} />
+            <Upload key={history?.site} onOpen={onOpenHands} onSent={() => setUploaded(true)} site={history?.site} />
           </section>
         </div>
         {acct.status === 'ready' && (

@@ -8,7 +8,7 @@
 // everything reads afresh.
 import { useEffect, useRef, useState } from 'react'
 import { NEWEST_HANDS } from '../lib/historyFiles'
-import type { Found } from '../lib/importer'
+import type { Found, ImportResult } from '../lib/importer'
 import { SITE_NAME, SITES, type Site } from '../lib/site'
 import { saveSite } from './siteChoice'
 import { MAC_APP } from '../lib/sourceUrl'
@@ -47,15 +47,42 @@ const readable = (e: unknown) =>
     ? 'Your browser could not read that. Copy the folder to your Desktop and drop the copy, or right-click it, compress it, and drop the zip.'
     : String(e instanceof Error ? e.message : e)
 
+const n = (x: number) => x.toLocaleString('en')
+const some = (x: number, what: string) => `${n(x)} ${what}${x === 1 ? '' : 's'}`
+
+/** What was in this upload, and nothing about the rest of the account: that is what he just did and wants confirmed. */
+function saidOf(r: ImportResult): { title: string; text: string } {
+  const c = r.counts ?? { total: 0, added: 0, already: 0, unread: 0, unreadSent: 0, results: 0 }
+  const lostResults = (r.unread ?? 0) - c.unreadSent
+  const parts = [`${n(c.added)} new`, c.already && `${n(c.already)} already there`, c.unread && `${n(c.unread)} left out`].filter(Boolean)
+  const text = [
+    // With files left out for space the total would be wrong; the limit has its own sentence.
+    c.total && (r.capNote ? `${parts.join(', ')}.` : `Your upload has ${some(c.total, 'hand')}: ${parts.join(', ')}.`),
+    c.results && c.added && `${some(c.results, 'tournament result')} added.`,
+    lostResults > 0 && `${some(lostResults, 'tournament result')} could not be read.`,
+    c.unread &&
+      (r.site === 'ggpoker'
+        ? "Hands are left out when they are not normal Hold'em in dollars (Omaha or Short Deck, for example). If yours were, please report a bug."
+        : "Hands are left out when they are not normal Hold'em (Omaha or Short Deck, for example)."),
+  ]
+  return {
+    title: c.added ? `${some(c.added, 'new hand')} added` : c.results ? `${some(c.results, 'tournament result')} added` : 'No new hands',
+    text: text.filter(Boolean).join(' '),
+  }
+}
+
 /** `site` preselects one. A new account has none, and picks it first: the way in differs. */
-export default function Upload({ onOpen, site: from }: { onOpen: () => void; site?: Site }) {
+export default function Upload({ onOpen, onSent, site: from }: { onOpen: () => void; onSent?: () => void; site?: Site }) {
   const [site, setSite] = useState<Site | null>(from ?? null)
   /** Where the last upload came from: what "Open my hands" shows. Saved only then, or the coach would change site before the screen does. */
   const [sent, setSent] = useState<Site | null>(null)
   const [phase, setPhase] = useState<Phase>('ready')
   const [note, setNote] = useState<string | null>(null)
   const [capNote, setCapNote] = useState<string | null>(null)
-  const [hands, setHands] = useState<number | null>(null)
+  const [title, setTitle] = useState('')
+  /** New hands in the last upload. */
+  const [added, setAdded] = useState(0)
+  const [graded, setGraded] = useState(false) // whether the server grades them by itself
   const [status, setStatus] = useState<Progress | null>(null)
   const [computer, setComputer] = useState<Computer>(thisComputer)
   const [over, setOver] = useState(false)
@@ -93,22 +120,24 @@ export default function Upload({ onOpen, site: from }: { onOpen: () => void; sit
     }
     setNote(null)
     setCapNote(null)
+    setStatus(null)
     setPhase('sending')
     try {
       const r = await m.sendFiles(await read(m))
-      setHands(r.hands ?? null)
+      const said = saidOf(r)
       setCapNote(r.capNote ?? null)
       if (!r.sent) {
         setPhase('failed')
-        setNote(r.note === 'Already up to date.' ? 'Those hands are already uploaded.' : r.note ?? null)
+        setNote(r.note === 'Already up to date.' ? `Nothing new to add. ${said.text}`.trim() : r.note ?? null)
         return
       }
-      setNote(
-        `${r.sent} file${r.sent === 1 ? '' : 's'} sent.` +
-          (r.unread ? ` ${r.unread} ${r.unread === 1 ? 'hand or result was' : 'hands or results were'} left out: only normal Hold'em is read (not Omaha or Short Deck), and GGPoker only in dollars.` : '')
-      )
+      setTitle(said.title)
+      setNote(said.text)
+      setAdded(r.counts?.added ?? 0)
+      setGraded(!!r.grading)
       setSent(r.site ?? null)
       setPhase('sent')
+      onSent?.()
     } catch (e) {
       setPhase('failed')
       setNote(readable(e))
@@ -318,23 +347,30 @@ export default function Upload({ onOpen, site: from }: { onOpen: () => void; sit
       {capNote && <p className="up-cap" role="status">{capNote}</p>}
       {phase === 'sent' && (
         <div className="acct-page">
-          <p>
-            {note} {hands != null && `${hands} hands in your account. `}{grading?.limited ? 'Your hands are saved.' : hands != null && hands > NEWEST_HANDS
-              ? `Your newest ${NEWEST_HANDS.toLocaleString('en')} are being graded now. Older ones are graded when you open them.`
-              : 'They are being graded now.'}{' '}
-            You can close this page, or open your hands straight away{grading?.limited ? '.' : ': reports fill in as grading finishes.'}
-          </p>
+          <p className="up-title" role="status">{title}</p>
+          {note && <p>{note}</p>}
+          {added > 0 && (
+            <p>
+              {!graded
+                ? 'They are saved. Each one is graded when you open it.'
+                : grading?.limited
+                ? 'They are saved. You can open them straight away.'
+                : finished
+                  ? 'Open them to see how you played. Any hand not graded yet is graded when you open it.'
+                  : `${added > NEWEST_HANDS ? `The newest ${n(NEWEST_HANDS)} are being graded now; older ones are graded when you open them.` : 'They are being graded now.'} You can close this page, or open them straight away: grades fill in as they finish.`}
+            </p>
+          )}
           {grading && (
             <p className="small muted">
               {finished
-                ? `Grading is finished.${
+                ? `Grading finished.${
                     grading.handsFailed
-                      ? ' Some hands could not be graded here; they are graded when you open them.'
+                      ? ` ${some(grading.handsFailed, 'hand')} could not be graded here.`
                       : ''
                   }`
                 : grading.limited
-                  ? `Graded ${grading.handsDone} of ${grading.handsTotal} hands. That is the limit for today: the rest are graded when you open them, or with your next upload tomorrow.`
-                  : `Grading: ${grading.handsDone} of ${grading.handsTotal} hands.`}
+                  ? `${some(grading.handsRemaining, 'hand')} not graded yet. That is the limit for today: they are graded when you open them, or with your next upload tomorrow.`
+                  : `Grading: ${some(grading.handsRemaining, 'hand')} left.`}
             </p>
           )}
           <div>
