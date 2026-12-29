@@ -1,16 +1,17 @@
 // Winamax hand-history parser (tournaments, Expresso, cash games). A GGPoker file
-// is recognised here and read by ggParser.mjs.
+// is recognised here and read by ggParser.mjs, a CoinPoker one by coinPokerParser.mjs.
 // Produces plain JSON consumed by the frontend.
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { isGgHands, isGgSummary, pairGgTournaments, parseGgHands, parseGgSummary } from './ggParser.mjs'
+import { isCpHands, isCpSummary, parseCpHands, parseCpSummary } from './coinPokerParser.mjs'
+import { isGgHands, isGgSummary, pairTournaments, parseGgHands, parseGgSummary } from './ggParser.mjs'
 
 /**
  * Which room these hands came from.
  *
  * A hand id is only unique *within* a room, so the room is part of it. GGPoker's
- * pair of these is in ggParser.mjs.
+ * pair of these is in ggParser.mjs, CoinPoker's in coinPokerParser.mjs.
  */
 export const SITE = 'winamax'
 /** Short form, because it goes in front of every hand id. */
@@ -241,6 +242,7 @@ export function splitHands(text) {
 
 export function parseHandFile(text, file) {
   if (isGgHands(text)) return parseGgHands(text, file)
+  if (isCpHands(text)) return parseCpHands(text, file)
   const blocks = splitHands(text)
   const hands = []
   let heroName = null
@@ -336,6 +338,7 @@ function parseSummaryBlock(text, life) {
  */
 export function parseTournamentSummary(text, file) {
   if (isGgSummary(text)) return parseGgSummary(text, file)
+  if (isCpSummary(text)) return parseCpSummary(text, file)
   const blocks = splitSummaries(text)
   if (!blocks.length) return null
   const head = blocks[0]
@@ -397,7 +400,7 @@ const historySince = () => (process.env.HISTORY_SINCE || '').trim()
 export function withinHistoryWindow(name) {
   const since = historySince()
   if (!since) return true
-  const m = /^(?:GG)?(\d{8})/.exec(name)
+  const m = /^(?:GG|CP)?(\d{8})/.exec(name)
   return !m || m[1] >= since
 }
 
@@ -507,7 +510,7 @@ export function parseHistoryDirs(dirs) {
   const hands = [...byId.values()]
   hands.sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''))
   joinPastMidnight(hands, tournaments)
-  pairGgTournaments(hands, tournaments)
+  pairTournaments(hands, tournaments)
   tournaments.sort((a, b) => (a.started || '').localeCompare(b.started || ''))
   const heroNames = [...heroLastSeen]
     .sort((a, b) => b[1].localeCompare(a[1]))

@@ -161,12 +161,15 @@ export default function NightReport({ data, session: current, onOpenHand, hrefFo
                 ? `${played} tournament${played === 1 ? '' : 's'}${entries > played ? ` · ${entries} entries` : ''}`
                 : `${entries} table${entries === 1 ? '' : 's'}`,
               `${stats.play.hands} hands`,
+              stats.money.unknown && stats.money.unknown < entries ? `${stats.money.unknown} without a result, not in these totals` : null,
               <span className={stats.netBB >= 0 ? 'pos' : 'neg'} title="Chips won and lost in the hands, in big blinds — the money is the net result on the right">{signed(stats.netBB)} bb at the tables</span>,
             ]}
           />
         }
         stats={
-          isTournament
+          isTournament && stats.money.unknown === entries
+            ? [{ label: 'Net result', value: 'Unknown', title: 'The hands you uploaded do not say where you finished or what you won.' }]
+            : isTournament
             ? [
                 { label: 'Buy-ins', value: `${money(stats.money.buyIns)}` },
                 { label: 'Payouts', value: `${money(stats.money.returned)}` },
@@ -214,7 +217,7 @@ export default function NightReport({ data, session: current, onOpenHand, hrefFo
                       ))}
                       <span className="tl5-bar" style={{ left: `${pos(b.start)}%`, width: `${Math.max(1.2, pos(b.end) - pos(b.start))}%` }} />
                     </span>
-                    <strong className={b.t.net >= 0 ? 'pos' : 'neg'}>{isTournament ? fmtMoney(b.t.net) : `${b.hands.length} hands`}</strong>
+                    <strong className={b.t.unknown ? 'muted' : b.t.net >= 0 ? 'pos' : 'neg'}>{b.t.unknown ? '—' : isTournament ? fmtMoney(b.t.net) : `${b.hands.length} hands`}</strong>
                   </button>
                 ))}
                 {bar && (
@@ -225,11 +228,11 @@ export default function NightReport({ data, session: current, onOpenHand, hrefFo
                         <Dots
                           items={[
                             `${hhmm(bar.start)}–${hhmm(bar.end)} (${duration(bar.end - bar.start)})`,
-                            isTournament ? `${money(bar.t.buyIn)} buy-in` : null,
+                            isTournament && !bar.t.unknown ? `${money(bar.t.buyIn)} buy-in` : null,
                             isTournament && bar.t.finishPlace
                               ? `Finished ${ordinal(bar.t.finishPlace)}${bar.t.registered ? ` of ${bar.t.registered}` : ''}`
                               : isTournament
-                                ? 'no finish recorded'
+                                ? bar.t.unknown ? 'result unknown' : 'no finish recorded'
                                 : null,
                             `${bar.t.hands} hands`,
                           ]}

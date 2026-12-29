@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { HistoryData } from './lib/types'
-import { onSite, pickSite, siteOfHand, sitesIn, type Site } from './lib/site'
+import { onSite, pickSite, SITE_MONEY, siteOfHand, sitesIn, type Site } from './lib/site'
 import { savedSite, saveSite } from './components/siteChoice'
 import { showMoneyIn } from './lib/format'
 import { hrefFor, isSettings, navClick, parseHash, SETTINGS_HREF, screenKey, TABS, wantsCoachDock, type Tab } from './lib/nav'
@@ -56,9 +56,9 @@ export default function App() {
   const [allSites, setData] = useState<HistoryData | null>(null)
   const [wantedSite, setWantedSite] = useState(savedSite)
   const site = useMemo(() => pickSite(allSites?.hands ?? [], wantedSite), [allSites, wantedSite])
-  /** One site's hands: past this line nothing knows there are two. See lib/site.ts. */
+  /** One site's hands: past this line nothing knows there are others. See lib/site.ts. */
   const data = useMemo(() => (allSites ? onSite(allSites, site) : null), [allSites, site])
-  showMoneyIn(site === 'ggpoker' ? '$' : '€')
+  showMoneyIn(SITE_MONEY[site])
   const switchSite = setWantedSite as (s: Site) => void
   const [error, setError] = useState<string | null>(null)
   /**
@@ -470,7 +470,8 @@ export default function App() {
           label: s.label,
           date: s.start,
           hands: s.hands.length,
-          net: nets.length ? nets.reduce((a, b) => a + b, 0) : null,
+          // Off Winamax a result can be missing for good, and part of a night is not its total.
+          net: nets.length && (nets.length === s.files.length || (s.hands[0].site ?? 'winamax') === 'winamax') ? nets.reduce((a, b) => a + b, 0) : null,
           parts: s.files.length,
         }
       })

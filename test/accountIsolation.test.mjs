@@ -750,6 +750,76 @@ test('a GGPoker upload says what was in it, and a file read better today is take
   await Promise.all(W.after)
 })
 
+test('a second CoinPoker download adds its hands to the day already there', async () => {
+  const W = world()
+  const cpHand = n => `CoinPoker Hand #${n}: NLH (₮0.05/₮0.10) 2026/10/02 20:00:${n} GMT
+Table '9' 3-max Seat #1 is the button
+Seat 1: Hero (₮10 in chips)
+Seat 2: aaaa1111 (₮10 in chips)
+Seat 3: bbbb2222 (₮10 in chips)
+aaaa1111: posts small blind ₮0.05
+bbbb2222: posts big blind ₮0.10
+*** HOLE CARDS ***
+Dealt to Hero [Ah Kd]
+Hero: raises ₮0.20 to ₮0.30
+aaaa1111: folds
+bbbb2222: folds
+Hero: RETURN ₮0.20
+*** SHOWDOWN ***
+Hero collected ₮0.25 from pot
+*** SUMMARY ***
+Total pot ₮0.25 | Rake ₮0`
+  const day = (...ns) => ns.map(cpHand).join('\n\n') + '\n'
+  const K = 'coinpoker/CP20261002 cash.txt'
+  const send = (text, final = false) => post({ files: { [K]: text }, final, counts: true })
+  const got = r => [r.seenHands, r.newHands, r.hands]
+  assert.deepEqual(got(await send(day(10, 11))), [2, 2, 2])
+  assert.deepEqual(got(await send(day(11, 12))), [2, 1, 3], 'the hand sent before is not lost, nor counted as sent now')
+  const again = await send(day(10))
+  assert.deepEqual([again.added, again.seenHands], [0, 1])
+  const held = await post({ manifest: sizesOf({ [K]: day(10, 11, 12) }), counts: true })
+  assert.deepEqual([held.need, held.knownHands], [[], 3])
+  // Other hands of that day, the same size to the byte.
+  const other = await post({ manifest: sizesOf({ [K]: day(13, 14, 15) }), marks: { [K]: 'not the same' }, counts: true })
+  assert.deepEqual(other.need, [K])
+  // One stored cut short is put right by a whole copy, and is then a new hand.
+  await send(cpHand(20).split('*** SUMMARY')[0])
+  assert.deepEqual(got(await send(day(20), true)), [1, 1, 4])
+  await Promise.all(W.after)
+})
+
+test('a CoinPoker tournament sent by hand and then by the Mac app is one, with its result', async () => {
+  const W = world()
+  const cpHand = (n, code) => `CoinPoker Hand #${n}: NLH (50/100) 2026/10/02 20:00:${n} GMT
+Tournament '₮5 Daily' '77' 3-max Seat #1 is the button
+Seat 1: Hero (1,000 in chips)
+Seat 2: ${code} (1,000 in chips)
+${code}: posts small blind 50
+Hero: posts big blind 100
+*** HOLE CARDS ***
+Dealt to Hero [Ah Kd]
+${code}: folds
+Hero: RETURN 50
+*** SHOWDOWN ***
+Hero collected 100 from pot
+*** SUMMARY ***
+Total pot 100`
+  const K = 'coinpoker/CP20261002 T77.txt'
+  const R = 'coinpoker/CP20261002 T77_summary.txt'
+  const result = (place, ...before) => ['CoinPoker Tournament #77', 'Name : ₮5 Daily', 'Buy-in : 5', 'Players : 90', ...before, `Entry : ${place} / 0`, ''].join('\n')
+  const first = await post({ files: { [K]: [10, 11].map(n => cpHand(n, 'aaaa1111')).join('\n\n') }, final: false, counts: true })
+  assert.deepEqual([first.hands, first.newHands, first.unread, first.tournaments], [2, 2, 0, 0])
+  const app = await post({ files: { [K]: [11, 12].map(n => cpHand(n, 'bbbb2222')).join('\n\n'), [R]: result(40, 'Entry : ? / 0') }, final: false })
+  assert.deepEqual([app.hands, app.tournaments, app.unread], [3, 1, 0])
+  // The place moved while others could still buy in: same size, other content.
+  const moved = await post({ manifest: sizesOf({ [R]: result(44, 'Entry : ? / 0') }), marks: { [R]: 'another' } })
+  assert.deepEqual(moved.need, [R])
+  assert.equal((await post({ files: { [R]: result(44, 'Entry : ? / 0') }, final: false })).added, 1)
+  // The log has since dropped the first entry.
+  assert.equal((await post({ files: { [R]: result(44) }, final: true })).added, 0)
+  await Promise.all(W.after)
+})
+
 test('a Winamax upload is counted for the page, and not for the Mac app, which never asks', async () => {
   const W = world()
   const files = { [OCT(1)]: octFile(1) }

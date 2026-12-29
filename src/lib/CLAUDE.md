@@ -88,7 +88,7 @@ whole alias list, or half a career silently stops counting.
 
 ## Identity
 
-A hand is `wx:<the room's own hand number>` (`server/parser.mjs`). Stable across
+A hand is `wx:<the room's own hand number>` (`server/parser.mjs`; `gg:` and `cp:` for the other sites). Stable across
 re-imports, renamed files and re-parses, which `<file>#<index>` was not.
 
 The digits inside it are **the room's counter, not this app's hand number** —

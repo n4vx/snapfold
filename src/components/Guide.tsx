@@ -98,7 +98,7 @@ const SLIDES: { name: string; icon: Parameters<typeof RailIcon>[0]['name']; pics
     body: (
       <Screen src="upload" alt="The upload page, with the Mac app to download" phoneLeft title="Send your hands">
         <p>
-          On a Mac with Winamax, get the app. After you play, click <b>Sync now</b> and your new hands are sent. On
+          On a Mac with Winamax or CoinPoker, get the app. After you play, click <b>Sync now</b> and your new hands are sent. On
           Windows or with GGPoker, drop your files on the site. Next time, that’s in <b>Settings</b>, under Hand history.
         </p>
         <p>The first time, grading takes about 20 minutes. You can look around while it runs.</p>

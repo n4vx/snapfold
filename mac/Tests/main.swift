@@ -19,7 +19,7 @@ func write(_ path: String, _ text: String, age: TimeInterval) throws {
 }
 
 do {
-    do { _ = try Winamax.files(in: accounts); check(false, "no folder is an error") } catch { check(true, "no folder is an error") }
+    check(try Winamax.files(in: accounts).isEmpty, "no Winamax here is no hands, not an error")
     try write("Nova/history/old.txt", "old hand\n", age: 900)
     try write("Nova/history/new €.txt", "\u{FEFF}Pot 2€ KO\n", age: 10)
     try write("Nova/history/notes.pdf", "x", age: 1)
@@ -58,7 +58,34 @@ do {
     let second = try await again.upload(files) { _, _ in }
     check(second.sent == 0, "a second sync sends nothing")
 
+    // CoinPoker: a log cut in the middle of a hand, the older half packed.
+    let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    let script = here.deletingLastPathComponent().appendingPathComponent("coinpoker-log.js")
+    let logs = tmp.appendingPathComponent("logs")
+    check(try CoinPoker.files(in: logs, script: script, secret: "s").files.isEmpty, "no CoinPoker here is no hands, not an error")
+    try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+    let log = try Data(contentsOf: here.appendingPathComponent("coinpoker.log"))
+    let old = logs.appendingPathComponent("main.1.log")
+    try log.prefix(log.count / 3).write(to: old)
+    let zip = try Process.run(URL(fileURLWithPath: "/usr/bin/gzip"), arguments: [old.path])
+    zip.waitUntilExit()
+    try log.dropFirst(log.count / 3).write(to: logs.appendingPathComponent("main.log"))
+    try Data("not a table".utf8).write(to: logs.appendingPathComponent("renderer.log"))
+    try Data("not packed".utf8).write(to: logs.appendingPathComponent("main.2.log.gz"))
+    let secret = CoinPoker.secret(in: store)
+    check(!secret.isEmpty && CoinPoker.secret(in: store) == secret, "the secret is made once")
+    let (cp, skipped) = try CoinPoker.files(in: logs, script: script, secret: secret)
+    check(skipped == "1 of CoinPoker's log files could not be read.", "a log that cannot be read is said, and loses nothing else")
+    check(cp.map(\.key) == ["coinpoker/CP20260102 cash.txt"], "a CoinPoker day is one file")
+    check(cp[0].text!.components(separatedBy: "CoinPoker Hand #").count == 3, "both hands, across two logs")
+    check(!cp[0].text!.contains("nova") && !cp[0].text!.contains("rio"), "no player's name is sent")
+    let c1 = try await again.upload(cp) { _, _ in }
+    check(c1.sent == 1, "CoinPoker hands are sent")
+    let c2 = try await again.upload(cp) { _, _ in }
+    check(c2.sent == 0 && c2.hands == nil, "and not again")
+
     again.forget()
+    check(!FileManager.default.fileExists(atPath: store.appendingPathComponent("coinpoker-sent.json").path), "what was sent is forgotten with the login")
     check(!again.loggedIn && !Site(base: base, store: store).loggedIn, "logging out forgets the login")
     print("all passed")
 } catch {

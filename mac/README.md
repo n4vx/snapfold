@@ -1,6 +1,6 @@
 # Snapfold for Mac
 
-A spade in the menu bar that uploads new Winamax hands to your Snapfold account.
+A spade in the menu bar that uploads new Winamax and CoinPoker hands to your Snapfold account.
 
 ## Install
 
@@ -13,9 +13,14 @@ A spade in the menu bar that uploads new Winamax hands to your Snapfold account.
 
 ## What it does
 
-- Reads one folder: `~/Library/Application Support/winamax/documents/accounts`,
+- Winamax: reads `~/Library/Application Support/winamax/documents/accounts`,
   and in it only the `.txt` files in each account's `history` folder.
-- Sends the ones your account does not have to `https://snapf0ld.app`, and
+- CoinPoker: reads `main.log` and its older copies in `~/Library/Logs/CoinPoker`.
+  CoinPoker's app saves no hand histories, but its log has every hand you were
+  dealt. `coinpoker-log.js` picks out the finished ones, and your tournament
+  results, on your Mac. The log itself is never sent, and other players' names are
+  replaced by codes. CoinPoker drops its oldest logs, so sync now and then.
+- Sends the hands your account does not have to `https://snapf0ld.app`, and
   nothing else anywhere.
 - Does this only when you click **Sync now**. The rest of the time it does
   nothing at all: no timer, no watching the folder.
@@ -24,7 +29,7 @@ A spade in the menu bar that uploads new Winamax hands to your Snapfold account.
 
 ## Check it, or build it yourself
 
-The code is `Sources/`, under 600 lines. The download is built by GitHub from
+The code is `Sources/` and `coinpoker-log.js`, about 1,000 lines. The download is built by GitHub from
 this repository (`.github/workflows/mac-app.yml`), not on anyone's computer, and
 GitHub signs a record of that:
 

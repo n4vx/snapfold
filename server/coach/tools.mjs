@@ -76,32 +76,45 @@ const GG_CASH_NOTE =
   'GGPoker sometimes drops bonus money into the pot before the blinds; it is dead money, it sits inside the winner\'s result, and the hand tool says when there was some. ' +
   'Opponents are codes there, not names, so there are no reads on them.'
 
-const onGg = () => appData().hands?.[0]?.site === 'ggpoker'
+/** The same, for CoinPoker. */
+const CP_CASH_NOTE =
+  'CASH, not a tournament. No ICM, no pay ladder — so regs raise and 3-bet several points more than in a tournament, and the bands here reflect that. Every pot is also raked, which no chart accounts for. ' +
+  'He plays on CoinPoker, in USDT, shown here as dollars. ' +
+  'CoinPoker sometimes drops bonus money called a Splash. Half goes to the winner and is dead money in the pot: it sits inside the winner\'s result, and the hand tool says when there was some. The other half is paid to everyone\'s wallet and is not in these results. ' +
+  'Bomb pots are not read, so his real result there can differ from the one here. ' +
+  'Opponents are codes that change every hand, so there are no reads on them.'
+
+const here = () => {
+  const s = appData().hands?.[0]?.site
+  return s === 'ggpoker' || s === 'coinpoker' ? s : 'winamax'
+}
+const SITE_NAMES = { winamax: 'Winamax', ggpoker: 'GGPoker', coinpoker: 'CoinPoker' }
+const SITE_OF = { wx: 'winamax', gg: 'ggpoker', cp: 'coinpoker' }
+const CASH_NOTES = { ggpoker: GG_CASH_NOTE, coinpoker: CP_CASH_NOTE }
 
 /** The notes for the site on screen (src/lib/site.ts). */
-export const formatNotes = () => (onGg() ? { ...FORMAT_NOTE, cash: GG_CASH_NOTE } : FORMAT_NOTE)
+export const formatNotes = () => (here() === 'winamax' ? FORMAT_NOTE : { ...FORMAT_NOTE, cash: CASH_NOTES[here()] })
 
 /**
- * Why a hand was not found. One from the other site is not missing: only one
+ * Why a hand was not found. One from another site is not missing: only one
  * site's hands are shown at a time, and "no such hand" would be untrue.
  */
 export function noHand(id) {
-  const from = /^(wx|gg)[:_]/.exec(String(id ?? '').trim())?.[1]
-  return notHere('hand', id, from && (from === 'gg'))
+  const from = /^(wx|gg|cp)[:_]/.exec(String(id ?? '').trim())?.[1]
+  return notHere('hand', id, SITE_OF[from])
 }
-/** The same for a night, `<date>|<kind>` with `|gg` behind it on GGPoker… */
-export const noSession = id => notHere('session', id, /\|/.test(String(id)) ? /\|gg$/.test(String(id)) : null)
+/** The same for a night, `<date>|<kind>` with `|gg` or `|cp` behind it off Winamax… */
+export const noSession = id => notHere('session', id, /\|/.test(String(id)) ? SITE_OF[/\|(gg|cp)$/.exec(String(id))?.[1] ?? 'wx'] : null)
 /** …and for a tournament, named after its file. */
 export const noTournament = file => {
   const name = String(file ?? '').split('/').pop()
-  return notHere('tournament', file, /^GG\d{8}/.test(name) ? true : /^\d{8}_/.test(name) ? false : null)
+  return notHere('tournament', file, /^GG\d{8}/.test(name) ? 'ggpoker' : /^CP\d{8}/.test(name) ? 'coinpoker' : /^\d{8}_/.test(name) ? 'winamax' : null)
 }
 
-/** `gg`: whether the name is a GGPoker one, or null when it does not say. */
-function notHere(what, name, gg) {
-  if (typeof gg === 'boolean' && gg !== onGg()) {
-    const [here, there] = gg ? ['Winamax', 'GGPoker'] : ['GGPoker', 'Winamax']
-    return `"${name}" is a ${there} ${what}, and Snapfold is showing ${here}. It is not lost: he can switch site in Settings, under Hand history, then ask again.`
+/** `from`: the site the name belongs to, or nothing when it does not say. */
+function notHere(what, name, from) {
+  if (from && from !== here()) {
+    return `"${name}" is a ${SITE_NAMES[from]} ${what}, and Snapfold is showing ${SITE_NAMES[here()]}. It is not lost: he can switch site in Settings, under Hand history, then ask again.`
   }
   return `No ${what} matching "${name}".`
 }
@@ -282,6 +295,7 @@ const sessionTool = tool({
     // them describes a night he did not play.
     for (const t of s.tournaments) {
       L.push(
+        t.unknown ? `- ${t.label}: result UNKNOWN (his uploaded files do not give it; do not assume he lost or won) — ${t.hands} hands` :
         `- ${t.label}: ${t.finishPlace ? `finished ${t.finishPlace}${t.registered ? `/${t.registered}` : ''}` : 'no summary yet'}` +
           `, buy-in ${t.buyIn}, back ${t.winnings + t.bounty}, net ${sgn(t.net)} — ${t.hands} hands`
       )
@@ -294,7 +308,7 @@ const sessionTool = tool({
     }
     L.push(
       `Money: ${s.money.buyIns} in, ${s.money.returned} back, net ${sgn(s.money.net)}` +
-        `${s.money.roi != null ? ` (ROI ${n1(s.money.roi)}%)` : ''}. Chips: ${sgn(s.netBB)}bb.`
+        `${s.money.roi != null ? ` (ROI ${n1(s.money.roi)}%)` : ''}${s.money.unknown ? ` — ${s.money.unknown} of ${s.tournaments.length} entries have no known result and are NOT in this money` : ''}. Chips: ${sgn(s.netBB)}bb.`
     )
 
     L.push('', '## How he played, against the hands he came in with')
@@ -429,6 +443,7 @@ const tournamentTool = tool({
     L.push(`Format: ${formatNotes()[fmt] ?? fmt}.`)
     if (t) {
       L.push(
+        t.unknown ? `Result: UNKNOWN. His uploaded files do not give the finish, the buy-in or the prize; do not assume he lost or won. Chips: ${sgn(s.netBB)}bb.` :
         `Result: ${t.finishPlace ? `finished ${t.finishPlace}${t.registered ? ` of ${t.registered}` : ''}` : 'no summary yet — it may still be running'}` +
           `, buy-in ${t.buyIn}, back ${t.winnings + t.bounty}, net ${sgn(t.net)}. Chips: ${sgn(s.netBB)}bb.` +
           (t.of > 1 ? ` That is THIS entry alone — the other ${t.of - 1 === 1 ? 'one' : `${t.of - 1}`} cost him the same again.` : '')
@@ -559,7 +574,7 @@ const handTool = tool({
         ? `Cash table format: ${hand.cashVariant}${hand.cashVariant.toUpperCase() === 'ESCAPE' ? ' (fast-fold, with random bonus pots)' : ''}.`
         : '',
       hand.escapePot > 0 && hand.bb
-        ? `${hand.site === 'ggpoker' ? 'A cash drop' : 'An Escape bonus'} of ${hand.escapePot}${hand.currency} (${n1(hand.escapePot / hand.bb)}bb) was in the pot before the blinds — the room's money, nobody's bet. ` +
+        ? `${{ ggpoker: 'A cash drop', coinpoker: 'A Splash bonus' }[hand.site] ?? 'An Escape bonus'} of ${hand.escapePot}${hand.currency} (${n1(hand.escapePot / hand.bb)}bb) was in the pot before the blinds — the room's money, nobody's bet. ` +
           `It made calling and stealing cheaper than the bet sizes alone suggest, and it is inside the winner's result: the net above includes it.`
         : '',
       hand.straddle && hand.bb

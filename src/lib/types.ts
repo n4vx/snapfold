@@ -72,15 +72,15 @@ export interface Hand {
   /** GGPoker only: the room's tournament number, which pairs hands with their result. */
   tournamentId?: string | null
   /**
-   * GGPoker cash only: the biggest straddle, as a total. The price to enter was this
+   * GGPoker and CoinPoker cash only: the biggest straddle, as a total. The price to enter was this
    * and not `bb`, so no preflop chart or push/fold solve describes the hand.
    */
   straddle?: number
-  /** GGPoker only: uncalled bets handed back. Not winnings, and not in totalPot. */
+  /** GGPoker and CoinPoker only: uncalled bets handed back. Not winnings, and not in totalPot. */
   returned?: { player: string; amount: number }[]
-  /** GGPoker only: all-in insurance. Money received, or (negative) the fee paid out of a win. */
+  /** GGPoker and CoinPoker only: all-in insurance. Money received, or (negative) the fee paid out of a win. */
   cashouts?: { player: string; amount: number }[]
-  /** GGPoker only: the second and third boards of a hand run more than once. `board` is the first. */
+  /** GGPoker and CoinPoker only: the second and third boards of a hand run more than once. `board` is the first. */
   otherBoards?: string[][]
 }
 

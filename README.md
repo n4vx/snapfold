@@ -19,7 +19,7 @@ labelled differently, because they are not the same claim.
 
 ## Limits
 
-- **Winamax only.** The parser reads Winamax hand histories and nothing else yet.
+- **Three sites.** It reads Winamax, GGPoker and CoinPoker hand histories, and nothing else yet.
 - **The Mac app is Mac only, for now.** It uploads new hands to snapf0ld.app when you
   click "Sync now". Its code and how to install it: [mac/](mac/README.md).
 - **The sync script is Mac only.** On anything else, upload files

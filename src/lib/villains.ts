@@ -2,6 +2,7 @@
 import type { Hand } from './types'
 import type { Position } from './gto'
 import { positionsForHand } from './replay'
+import { siteOfHand } from './site'
 
 export interface VillainStat {
   hands: number
@@ -11,9 +12,9 @@ export interface VillainStat {
 
 /**
  * GGPoker replaces every opponent's name with a code, and nobody has shown that a
- * code means the same person tomorrow. Until that is known, no reads from there.
+ * code means the same person tomorrow; CoinPoker's are new every hand. No reads there.
  */
-const nameless = (h: Hand) => h.site === 'ggpoker'
+const nameless = (h: Hand) => siteOfHand(h) !== 'winamax'
 
 export function villainStats(hands: Hand[]): Map<string, VillainStat> {
   const raw = new Map<string, { hands: number; vpip: number; pfr: number }>()

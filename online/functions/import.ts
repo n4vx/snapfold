@@ -85,7 +85,7 @@ import { GRADE_BUDGET_MS, gradePending } from '../lib/gradeRun'
 import { FRIEND_MAX_FILES, FRIEND_UPLOADS_PER_DAY, friendMaxBytes } from '../lib/limits'
 import { parseHandFile, parseHistoryDirs, parseTournamentSummary } from '../../server/parser.mjs'
 import { sourceKeyOf } from '../../server/analyze.mjs'
-import { accountsByHero, capReport, fitMostRecent, GG_FOLDER, megabytes } from '../../src/lib/historyFiles'
+import { accountsByHero, capReport, fitMostRecent, isCpText, markOf, megabytes, mergeCpDay, siteOfKey } from '../../src/lib/historyFiles'
 
 const HISTORY = 'history.json.gz'
 const DATA = 'data.json.gz'
@@ -169,23 +169,27 @@ function reparse(raw: Files) {
 }
 
 /**
- * A stored GGPoker file that today's parser reads more hands in than it did when
- * it was sent. GG's format is undocumented, so the parser learns new lines; dropping
- * the same zip again is then how the missing hands get in. Only for GGPoker.
+ * A stored GGPoker or CoinPoker file that today's parser reads more hands in than it did when
+ * it was sent. Those formats are undocumented, so the parser learns new lines; dropping
+ * the same download again is then how the missing hands get in.
  */
 const readsMore = (key: string, text: string, handsThen: number | undefined) =>
-  handsThen !== undefined && (ggRead(key, text)?.hands.length ?? 0) > handsThen
+  handsThen !== undefined && (otherSiteRead(key, text)?.hands.length ?? 0) > handsThen
 
-/** A GGPoker hands file through today's parser; null for anything else. */
-const ggRead = (key: string, text: string) =>
-  key.startsWith(`${GG_FOLDER}/`) && !key.endsWith('_summary.txt') ? parseHandFile(text, key.slice(key.indexOf('/') + 1)) : null
+const entriesOf = (summary: string) => parseTournamentSummary(summary, '')?.entries.length ?? 0
+
+const readsCp = (block: string) => parseHandFile(block, '').hands.length > 0
+
+/** A GGPoker or CoinPoker hands file through today's parser; null for anything else. */
+const otherSiteRead = (key: string, text: string) =>
+  siteOfKey(key) !== 'winamax' && !key.endsWith('_summary.txt') ? parseHandFile(text, key.slice(key.indexOf('/') + 1)) : null
 
 /**
  * Hands per stored file. Read only for the upload page, which says what was in an
- * upload (`counts: true`), or when GGPoker files are offered: the Mac app syncs often and needs neither.
+ * upload (`counts: true`), or when files from another site than Winamax are offered: the Mac app syncs often and needs neither.
  */
 const storedHands = async (dataId: DataId, keys: string[], counts: boolean): Promise<Map<string, number>> =>
-  counts || keys.some(k => k.startsWith(`${GG_FOLDER}/`)) ? new Map((await listHistoryFiles(dataId)).map(f => [f.file, f.hands])) : new Map()
+  counts || keys.some(k => siteOfKey(k) !== 'winamax') ? new Map((await listHistoryFiles(dataId)).map(f => [f.file, f.hands])) : new Map()
 
 /** Bytes per stored file: the per-file rows, plus anything only the payload has. */
 async function heldBytes(dataId: DataId, stored: Files): Promise<Map<string, number>> {
@@ -217,14 +221,15 @@ export default async function handler(req: any, res: any) {
       const handsOf = await storedHands(dataId, Object.keys(body.manifest), body.counts === true)
       let need: string[] = []
       // Hands in the offered files that are already here unchanged, and how many of them cannot be read
-      // (known for GGPoker only: those are few enough to read again here).
+      // (known off Winamax only: those are few enough to read again here).
       let knownHands = 0
       let knownUnread = 0
       for (const [key, size] of Object.entries(manifest)) {
         const have = stored[key]
-        if (have === undefined || Buffer.byteLength(have, 'utf8') !== Number(size) || readsMore(key, have, handsOf.get(key))) need.push(key)
+        const mark = body.marks?.[key]
+        if (have === undefined || Buffer.byteLength(have, 'utf8') !== Number(size) || (typeof mark === 'string' && mark !== markOf(have)) || readsMore(key, have, handsOf.get(key))) need.push(key)
         else {
-          const read = ggRead(key, have)
+          const read = otherSiteRead(key, have)
           knownHands += read ? read.hands.length + read.unread : handsOf.get(key) ?? 0
           knownUnread += read?.unread ?? 0
         }
@@ -282,14 +287,23 @@ async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final:
   const handsOf = await storedHands(dataId, Object.keys(incoming), false)
   const reread: string[] = []
   let texts: [string, string][] = []
-  for (const [key, text] of Object.entries(incoming)) {
+  let seenBefore = 0 // hands in files that bring nothing: what the upload is told it held
+  let unreadBefore = 0
+  for (const [key, sent] of Object.entries(incoming)) {
     // The key becomes a storage path and a hand id's file field, so it is
     // checked rather than trusted.
-    if (typeof text !== 'string' || key.includes('..') || key.startsWith('/')) continue
+    if (typeof sent !== 'string' || key.includes('..') || key.startsWith('/')) continue
+    let text = siteOfKey(key) === 'coinpoker' && isCpText(stored[key] ?? '') ? mergeCpDay(stored[key], sent, readsCp) : sent
+    // CoinPoker's log forgets its oldest days, so a result sent again can have lost an entry.
+    if (siteOfKey(key) === 'coinpoker' && key.endsWith('_summary.txt') && stored[key] && entriesOf(stored[key]) > entriesOf(sent)) text = stored[key]
     if (stored[key] !== text) texts.push([key, text])
     else if (readsMore(key, text, handsOf.get(key))) {
       texts.push([key, text])
       reread.push(key)
+    } else if (counts) {
+      const read = otherSiteRead(key, sent)
+      seenBefore += read ? read.hands.length + read.unread : 0
+      unreadBefore += read?.unread ?? 0
     }
   }
   // The last batch can bring nothing new and still be the one that was to start
@@ -297,7 +311,7 @@ async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final:
   const gradeEarlierBatches = () => !owner && final === true && gradeLater(dataId)
   if (!texts.length) {
     gradeEarlierBatches()
-    return res.status(200).json({ added: 0, note: 'nothing changed' })
+    return res.status(200).json({ added: 0, note: 'nothing changed', ...(seenBefore ? { seenHands: seenBefore, unreadHands: unreadBefore, unread: unreadBefore } : {}) })
   }
 
   if (!owner && (await addUsedToday(dataId, 'uploads', 1)) > FRIEND_UPLOADS_PER_DAY) {
@@ -331,20 +345,22 @@ async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final:
   }
 
   // Hands and results that could not be read, so the upload can say so.
-  let unread = 0
-  let unreadHands = 0
-  let seenHands = 0 // every hand in these files, read or not
+  let unread = unreadBefore
+  let unreadHands = unreadBefore
+  let seenHands = seenBefore // every hand in these files, read or not
   const ids = new Set<string>()
   const changed = texts.map(([key, text]) => {
     const name = key.slice(key.indexOf('/') + 1)
     const summary = name.endsWith('_summary.txt')
     const read = summary ? null : parseHandFile(text, name)
-    if (read) {
-      unreadHands += read.unread
-      seenHands += read.hands.length + read.unread
-      if (counts) for (const h of read.hands) ids.add(h.id)
+    // What was sent, which is less than what is stored when a day was merged.
+    const was = read && incoming[key] !== text ? parseHandFile(incoming[key], name) : read
+    if (was) {
+      unreadHands += was.unread
+      seenHands += was.hands.length + was.unread
+      if (counts) for (const h of was.hands) ids.add(h.id)
     }
-    unread += read ? read.unread : parseTournamentSummary(text, name) ? 0 : 1
+    unread += was ? was.unread : parseTournamentSummary(text, name) ? 0 : 1
     return {
       file: key,
       text,

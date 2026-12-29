@@ -20,6 +20,8 @@ src/lessons/      Written material generated from the player's own hands.
 server/           The local Express server: /api/data, /api/analysis, /api/coach/*.
 server/parser.mjs Winamax text → Hand objects. The only file that knows their format.
 server/ggParser.mjs The same for GGPoker (PokerCraft downloads). parser.mjs hands files to it.
+server/coinPokerParser.mjs And for CoinPoker (the file it emails).
+mac/coinpoker-log.js The same hands from CoinPoker's own log, inside the Mac app.
 server/analyze.mjs Precomputes reports to .analysis/ so the browser never has to.
 server/coach/     The coach: agent loop, tools, notebook, search. See its CLAUDE.md.
 
@@ -78,11 +80,11 @@ every call (`online/lib/admin.ts`). `online/lib/adminStore.ts` is the only code
 that reads across accounts. AI prices are written by hand in `online/lib/aiCost.ts`:
 add a line there when the coach's model changes.
 
-**One poker site on screen at a time.** An account can hold Winamax (€) and GGPoker ($)
-hands, and every total is a plain sum. `App.tsx` and `online/lib/coach.ts` each filter
+**One poker site on screen at a time.** An account can hold Winamax (€), GGPoker ($)
+and CoinPoker ($) hands, and every total is a plain sum. `App.tsx` and `online/lib/coach.ts` each filter
 once through `src/lib/site.ts`; nothing past them may read both.
 
-**A hand id is `wx:<the room's own hand number>`** (`gg:` for GGPoker). The digits inside it are the
+**A hand id is `wx:<the room's own hand number>`** (`gg:` for GGPoker, `cp:` for CoinPoker). The digits inside it are the
 room's counter and *not* this app's hand number, which is `index + 1`. Never parse
 a label out of an id; build a `HandCard` (`src/lib/handCard.ts`). Ids used to be
 `<file>#<index>`, and `src/lib/coachChat.ts` still reads those for old threads.

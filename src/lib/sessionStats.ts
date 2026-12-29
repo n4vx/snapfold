@@ -85,12 +85,16 @@ export interface TournamentResult {
   winnings: number
   bounty: number
   net: number
+  /** The site never gave the result (a CoinPoker or GGPoker file without one): the zeros above mean nothing. */
+  unknown?: boolean
   /** hands played in this tournament during this session */
   hands: number
   file: string
 }
 
 export interface SessionMoney {
+  /** Entries whose result is not known, and so is in none of these. */
+  unknown: number
   buyIns: number
   returned: number
   net: number
@@ -273,7 +277,7 @@ export function sessionStats(
   // charged him for a single entry and dropped whatever the second one won.
   const summaryFor = (file: string) => tournaments.find(x => baseOf(x.file) === baseOf(file)) ?? null
   const nameOf = (t: TournamentSummary | null, file: string) =>
-    t?.name ?? baseOf(file).replace(/^\d{8}_/, '').replace(/^GG\d{8}-\d{4} - /, '').replace(/_real_holdem_no-limit$/, '')
+    t?.name ?? baseOf(file).replace(/^\d{8}_/, '').replace(/^GG\d{8}-\d{4} - /, '').replace(/^CP\d{8} cash$/, 'CoinPoker cash').replace(/_real_holdem_no-limit$/, '')
 
   const results: TournamentResult[] = []
   if (session.kind === 'tournament') {
@@ -293,8 +297,9 @@ export function sessionStats(
         const hands = e.hands.filter(h => inSession.has(h.id)).length
         if (!hands) continue
         const sum = summaryEntryFor(t, e.life)
+        const elsewhere = !!e.hands[0].site && e.hands[0].site !== 'winamax'
         results.push({
-          name: nameOf(t, file),
+          name: (elsewhere && !t && e.hands[0].tournamentName) || nameOf(t, file),
           label: e.label,
           scope: e.id,
           life: e.life,
@@ -305,6 +310,7 @@ export function sessionStats(
           winnings: sum?.winnings ?? 0,
           bounty: sum?.bounty ?? 0,
           net: sum?.net ?? 0,
+          ...(!sum && elsewhere ? { unknown: true } : {}),
           hands,
           file: baseOf(file),
         })
@@ -337,6 +343,7 @@ export function sessionStats(
   results.sort((a, b) => b.hands - a.hands)
 
   const money: SessionMoney = {
+    unknown: results.filter(r => r.unknown).length,
     buyIns: results.reduce((n, r) => n + r.buyIn, 0),
     returned: results.reduce((n, r) => n + r.winnings + r.bounty, 0),
     net: results.reduce((n, r) => n + r.net, 0),

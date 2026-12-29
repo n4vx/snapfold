@@ -5,9 +5,9 @@
 // re-read it on every refresh; browsers refuse the folder Winamax keeps its hands
 // in, so that never worked for most people. The Mac app (mac/) is that job now.
 
-import { GG_FOLDER, ggKey, heroInText, pairOf } from './historyFiles'
+import { cpDays, ggKey, heroInText, isCpText, markOf, mergeCpDay, pairOf, siteOfKey } from './historyFiles'
 import { errorSaid } from './errorSaid'
-import type { Site } from './site'
+import { SITES, type Site } from './site'
 
 export interface ImportResult {
   scanned: number
@@ -15,7 +15,7 @@ export interface ImportResult {
   hands?: number
   tournaments?: number
   note?: string
-  /** The site the sent files came from; GGPoker when there were both. */
+  /** The site the sent files came from; when there were several, the one with the most files. */
   site?: Site
   /** Hands or results in those files that the server could not read. */
   unread?: number
@@ -97,10 +97,16 @@ export async function nameFiles(
 
   const bare: { f: Found; hero: string | null; dir: string; pair: string }[] = []
   let skipped = 0
+  const cp = new Map<string, string>()
   for (const f of found) {
     const gg = /^GG\d{8}/.test(f.name) ? ggKey(f.name, await f.head()) : null
     if (gg) {
       if (!files[gg] || files[gg].size < f.size) files[gg] = f
+      continue
+    }
+    // Winamax's names all start with a date. Asked first, or a CoinPoker file in a folder called history would pass for one.
+    if (!/^\d{8}_/.test(f.name) && isCpText(await f.head())) {
+      for (const [key, text] of Object.entries(cpDays(await f.text()))) cp.set(key, cp.has(key) ? mergeCpDay(cp.get(key)!, text) : text)
       continue
     }
     const account = accountFor(f.trail)
@@ -112,6 +118,10 @@ export async function nameFiles(
     if (!head.includes('Winamax Poker - ')) continue // some other .txt
     const dir = f.trail.join('/')
     bare.push({ f, hero: heroInText(head), dir, pair: `${dir}/${pairOf(f.name)}` })
+  }
+  for (const [key, text] of cp) {
+    const read = async () => text
+    files[key] = { trail: [], name: key.slice(key.indexOf('/') + 1), size: new TextEncoder().encode(text).length, head: read, text: read }
   }
   if (!bare.length) return { files, skipped }
 
@@ -209,19 +219,22 @@ export async function sendFiles(found: Found[]): Promise<ImportResult> {
       sent: 0,
       note: skipped
         ? 'Those files do not say which player they belong to. Drop the folder with your Winamax name instead.'
-        : 'No Winamax or GGPoker hands found there.',
+        : 'No Winamax, GGPoker or CoinPoker hands found there.',
     }
   }
 
   const manifest: Record<string, number> = {}
   for (const [key, file] of Object.entries(files)) manifest[key] = file.size
 
-  const plan = await post({ manifest, counts: true })
+  const marks: Record<string, string> = {}
+  for (const key of names) if (siteOfKey(key) === 'coinpoker') marks[key] = markOf(await files[key].text())
+
+  const plan = await post({ manifest, marks, counts: true })
   const need: string[] = plan.need ?? []
   let capNote: string | undefined = plan.cap?.note
   const known: number = plan.knownHands ?? 0
   const knownUnread: number = plan.knownUnread ?? 0
-  const site: Site = names.some(k => k.startsWith(`${GG_FOLDER}/`)) ? 'ggpoker' : 'winamax'
+  const site = mostlyFrom(names)
   if (!need.length) {
     return { scanned: names.length, sent: 0, note: capNote ? undefined : 'Already up to date.', capNote, site, counts: { total: known, added: 0, already: known - knownUnread, unread: knownUnread, unreadSent: 0, results: 0 } }
   }
@@ -270,9 +283,14 @@ export async function sendFiles(found: Found[]): Promise<ImportResult> {
     tournaments: last?.tournaments,
     unread,
     counts: { total: known + seen, added, already: Math.max(0, known + seen - added - unreadHands), unread: unreadHands, unreadSent: unreadHands - knownUnread, results: Math.max(0, results - (unread - (unreadHands - knownUnread))) },
-    site: need.some(k => k.startsWith(`${GG_FOLDER}/`)) ? 'ggpoker' : 'winamax',
+    site: mostlyFrom(need),
     capNote,
   }
+}
+
+const mostlyFrom = (keys: string[]): Site => {
+  const count = (s: Site) => keys.filter(k => siteOfKey(k) === s).length
+  return SITES.reduce((most, s) => (count(s) > count(most) ? s : most))
 }
 
 async function post(body: unknown): Promise<any> {

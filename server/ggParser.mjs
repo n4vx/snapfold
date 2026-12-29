@@ -55,8 +55,9 @@ const RE = {
   board: /^(?:(FIRST|SECOND|THIRD) )?Board \[(.+?)\]$/,
 }
 
-const num = s => Number(String(s).replace(/,/g, ''))
-const cards = s => s.trim().split(/\s+/)
+// num, cards, round, potAddsUp and byTime are also coinPokerParser.mjs's.
+export const num = s => Number(String(s).replace(/,/g, ''))
+export const cards = s => s.trim().split(/\s+/)
 const iso = s => {
   const [y, mo, d, h, mi, sec] = s.match(/\d+/g).map(Number)
   return new Date(Date.UTC(y, mo - 1, d, h, mi, sec)).toISOString()
@@ -176,10 +177,10 @@ function parseHand(block, file) {
   return potAddsUp(hand) ? hand : null
 }
 
-const round = n => Math.round(n * 100) / 100
+export const round = n => Math.round(n * 100) / 100
 
 /** Everything put in, less what was handed back, is the pot; and the pot went somewhere. */
-function potAddsUp(hand) {
+export function potAddsUp(hand) {
   if (hand.totalPot == null || !hand.seats.length || hand.buttonSeat == null) return false
   let put = 0
   let bets = {}
@@ -201,7 +202,7 @@ function potAddsUp(hand) {
 }
 
 /** Oldest first, so hand #1 is the first one played and stays so when a later download has more. */
-const byTime = (a, b) =>
+export const byTime = (a, b) =>
   a.timestamp.localeCompare(b.timestamp) || a.handId.length - b.handId.length || a.handId.localeCompare(b.handId)
 
 export function parseGgHands(text, file) {
@@ -279,36 +280,39 @@ export function parseGgSummary(text, file) {
 }
 
 /**
- * One GG tournament, one file. Mutates both lists; `hands` must be in time order.
+ * One tournament, one file, off Winamax. Mutates both lists; `hands` must be in time order.
  *
  * Winamax pairs `x.txt` with `x_summary.txt`, and everything downstream does too.
- * GG names its two downloads differently, so they are paired here by the
- * tournament number inside them, under the name of the first hands file.
+ * GG names its two downloads differently, and a CoinPoker download can start
+ * halfway through a tournament, so they are paired here by the tournament number
+ * inside them, under the name of the first hands file.
  */
-export function pairGgTournaments(hands, tournaments) {
+export function pairTournaments(hands, tournaments) {
+  const elsewhere = x => x.site && x.site !== 'winamax' && x.tournamentId
+  const idOf = x => `${x.site}/${x.tournamentId}`
   const fileOf = new Map()
   const count = new Map()
   for (const h of hands) {
-    if (h.site !== GG_SITE || !h.tournamentId) continue
-    if (!fileOf.has(h.tournamentId)) fileOf.set(h.tournamentId, h.file)
-    h.file = fileOf.get(h.tournamentId)
-    const n = count.get(h.tournamentId) ?? 0
+    if (!elsewhere(h)) continue
+    if (!fileOf.has(idOf(h))) fileOf.set(idOf(h), h.file)
+    h.file = fileOf.get(idOf(h))
+    const n = count.get(idOf(h)) ?? 0
     h.index = n
-    count.set(h.tournamentId, n + 1)
+    count.set(idOf(h), n + 1)
   }
   // The same result downloaded twice is one result: the fuller one, which is the later.
   const fullness = t => t.entries.length * 2 + (t.finishPlace ? 1 : 0)
   const best = new Map()
   for (const t of tournaments) {
-    if (t.site !== GG_SITE) continue
-    const other = best.get(t.tournamentId)
-    if (!other || fullness(t) > fullness(other)) best.set(t.tournamentId, t)
+    if (!elsewhere(t)) continue
+    const other = best.get(idOf(t))
+    if (!other || fullness(t) > fullness(other)) best.set(idOf(t), t)
   }
   for (let i = tournaments.length - 1; i >= 0; i--) {
     const t = tournaments[i]
-    if (t.site !== GG_SITE) continue
-    if (best.get(t.tournamentId) !== t) { tournaments.splice(i, 1); continue }
-    const file = fileOf.get(t.tournamentId)
+    if (!elsewhere(t)) continue
+    if (best.get(idOf(t)) !== t) { tournaments.splice(i, 1); continue }
+    const file = fileOf.get(idOf(t))
     if (file) t.file = file.replace(/\.txt$/, '_summary.txt')
   }
 }

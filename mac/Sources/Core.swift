@@ -1,11 +1,13 @@
-// The part of the Mac app that talks to the site and reads Winamax's folder.
+// The part of the Mac app that talks to the site and reads the hands on this Mac.
 // No windows in here, so mac/Tests can run it against a pretend server.
 //
 // It logs in and uploads through the site's own public routes, the same ones the
 // web page uses (online/functions/login.ts and import.ts). Which file belongs to
 // which account, and the size of a batch, follow src/lib/importer.ts: change one
 // and change the other.
+import CryptoKit
 import Foundation
+import JavaScriptCore
 
 struct AppError: LocalizedError {
     let message: String
@@ -22,6 +24,9 @@ struct HandFile {
     let url: URL
     let size: Int
     let modified: Date
+    /// Set when the hands are not a file of their own (CoinPoker), with a mark of their content.
+    var text: String?
+    var mark: String?
 }
 
 enum Winamax {
@@ -32,9 +37,7 @@ enum Winamax {
     /// Every hand history under `root`, newest first. Reads names, sizes and dates only.
     static func files(in root: URL = accounts) throws -> [HandFile] {
         let fm = FileManager.default
-        guard fm.fileExists(atPath: root.path) else {
-            throw AppError(message: "No Winamax folder on this Mac. Open Winamax and play a hand first.")
-        }
+        guard fm.fileExists(atPath: root.path) else { return [] }
         var out: [HandFile] = []
         let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]
         do {
@@ -57,12 +60,92 @@ enum Winamax {
     }
 }
 
+/// CoinPoker's app keeps no hand histories, only a log of what its tables showed.
+/// coinpoker-log.js picks the finished hands out of it, on this Mac; the log itself
+/// is never sent. The app starts a new log now and then and drops the oldest, so
+/// hands are only here for a while.
+enum CoinPoker {
+    static let logs = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Logs/CoinPoker", isDirectory: true)
+    static let script = Bundle.main.url(forResource: "coinpoker-log", withExtension: "js")
+
+    /// `skipped` is what could not be read, in words, for the person to be told.
+    static func files(in folder: URL = logs, script: URL? = script, secret: String) throws -> (files: [HandFile], skipped: String?) {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: folder.path) else { return ([], nil) }
+        let failed = AppError(message: "Could not read CoinPoker's hands on this Mac.")
+        guard let script, let source = try? String(contentsOf: script, encoding: .utf8), let js = JSContext() else { throw failed }
+        js.evaluateScript(source)
+        let key = SymmetricKey(data: Data(secret.utf8))
+        let code: @convention(block) (String) -> String = { text in
+            HMAC<SHA256>.authenticationCode(for: Data(text.utf8), using: key).prefix(4).map { String(format: "%02x", $0) }.joined()
+        }
+        guard let log = js.objectForKeyedSubscript("coinPokerLog")?.call(withArguments: [JSValue(object: code, in: js) as Any]), log.isObject else { throw failed }
+        guard let found = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey]) else { throw failed }
+        var unread = 0
+        // main.log is the one being written; older ones are main.<n>.log, usually packed.
+        let parts = found
+            .filter { $0.lastPathComponent.range(of: #"^main(\.\d+)?\.log(\.gz)?$"#, options: .regularExpression) != nil }
+            .map { ($0, (try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast) }
+            .sorted { $0.1 < $1.1 }
+        for (url, _) in parts {
+            autoreleasepool {
+                // One log that cannot be read must not lose the others.
+                guard let data = url.pathExtension == "gz" ? unpack(url) : try? Data(contentsOf: url) else {
+                    unread += 1
+                    _ = log.invokeMethod("gap", withArguments: [])
+                    return
+                }
+                _ = log.invokeMethod("add", withArguments: [String(decoding: data, as: UTF8.self)])
+            }
+        }
+        guard let texts = log.invokeMethod("files", withArguments: [])?.toDictionary() as? [String: String], js.exception == nil else { throw failed }
+        let odd = Int(log.invokeMethod("skipped", withArguments: [])?.toInt32() ?? 0)
+        let skipped = [
+            unread > 0 ? "\(unread) of CoinPoker's log files could not be read." : nil,
+            odd > 0 ? "\(odd) CoinPoker hand\(odd == 1 ? "" : "s") in the log could not be read." : nil,
+        ].compactMap { $0 }.joined(separator: " ")
+        let files = texts.map { name, text in
+            HandFile(key: "coinpoker/\(name)", url: folder, size: text.utf8.count, modified: parts.last?.1 ?? .distantPast, text: text,
+                     mark: js.objectForKeyedSubscript("coinPokerMark")?.call(withArguments: [text])?.toString())
+        }.sorted { $0.key > $1.key }
+        return (files, skipped.isEmpty ? nil : skipped)
+    }
+
+    /// Mixed into the codes that stand for other players, so nobody can test a name against
+    /// one. Made once and kept: a new one would make every hand look changed.
+    static func secret(in store: URL) -> String {
+        let file = store.appendingPathComponent("coinpoker-secret")
+        if let kept = try? String(contentsOf: file, encoding: .utf8), !kept.isEmpty { return kept }
+        let new = UUID().uuidString
+        let fm = FileManager.default
+        try? fm.createDirectory(at: store, withIntermediateDirectories: true)
+        fm.createFile(atPath: file.path, contents: Data(new.utf8), attributes: [.posixPermissions: 0o600])
+        return new
+    }
+
+    private static func unpack(_ url: URL) -> Data? {
+        let p = Process(), out = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/gunzip")
+        p.arguments = ["-c", url.path]
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return nil }
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return p.terminationStatus == 0 ? data : nil
+    }
+}
+
 // MARK: - the site
 
 struct SyncResult {
+    /// Files that brought something new.
     var sent = 0
     /// Hands in the account after the upload, when the server says.
     var hands: Int?
+    /// CoinPoker hands sent just now that the server could not read (bomb pots, for example).
+    var unread = 0
     /// Anything the server wants the person told.
     var note: String?
     /// The account is full: new hands were turned away.
@@ -78,11 +161,14 @@ final class Site {
     let base: URL
     private let session: URLSession
     private let sessionFile: URL
+    /// Which CoinPoker files this account has taken, by mark.
+    private let takenFile: URL
 
     /// `store` is the folder the login is kept in.
     init(base: URL = Site.address, store: URL) {
         self.base = base
         sessionFile = store.appendingPathComponent("session")
+        takenFile = store.appendingPathComponent("coinpoker-sent.json")
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 120
         config.httpAdditionalHeaders = ["User-Agent": "Snapfold-Mac/\(appVersion)"]
@@ -115,6 +201,7 @@ final class Site {
     func forget() {
         session.configuration.httpCookieStorage?.removeCookies(since: .distantPast)
         try? FileManager.default.removeItem(at: sessionFile)
+        try? FileManager.default.removeItem(at: takenFile)
     }
 
     private func call(_ path: String, _ body: [String: Any]? = nil) async throws -> [String: Any] {
@@ -161,7 +248,14 @@ final class Site {
         var result = SyncResult()
         guard !files.isEmpty else { return result }
         let manifest = Dictionary(files.map { ($0.key, $0.size) }, uniquingKeysWith: { a, _ in a })
-        let plan = try await call("api/import", ["manifest": manifest])
+        let marks = Dictionary(files.compactMap { f in f.mark.map { (f.key, $0) } }, uniquingKeysWith: { a, _ in a })
+        // A CoinPoker file is stored together with what was uploaded by hand, so it can differ
+        // from the server's for ever. One already taken as it is now is not offered again.
+        let taken = (try? JSONDecoder().decode([String: String].self, from: Data(contentsOf: takenFile))) ?? [:]
+        let offered = files.filter { $0.mark == nil || taken[$0.key] != $0.mark }
+        guard !offered.isEmpty else { return result }
+        let sizes = manifest.filter { key, _ in offered.contains { $0.key == key } }
+        let plan = try await call("api/import", ["manifest": sizes, "marks": marks])
         // Files the account has no room for are not in `need`; `cap` says so in words.
         func readCap(_ answer: [String: Any]) {
             guard let cap = answer["cap"] as? [String: Any] else { return }
@@ -170,29 +264,45 @@ final class Site {
         }
         readCap(plan)
         let wanted = Set(plan["need"] as? [String] ?? [])
-        let need = files.filter { wanted.contains($0.key) }
-        guard !need.isEmpty else { return result }
+        let need = offered.filter { wanted.contains($0.key) }
+        // What the server did not ask for it already has, unless there was no room.
+        var now = taken
+        func keepTaken() {
+            try? JSONEncoder().encode(now).write(to: takenFile, options: .atomic)
+        }
+        if result.note == nil { for f in offered where !wanted.contains(f.key) { now[f.key] = f.mark } }
+        guard !need.isEmpty else {
+            keepTaken()
+            return result
+        }
 
+        var done = 0
         progress(0, need.count)
         var batch: [String: String] = [:]
         var bytes = 0
         var unread = 0
         func send(final: Bool) async throws {
             let r = try await call("api/import", ["files": batch, "final": final])
-            result.sent += batch.count
+            done += batch.count
+            result.sent += r["added"] as? Int ?? batch.count
             result.hands = r["hands"] as? Int ?? result.hands
+            if batch.keys.contains(where: { $0.hasPrefix("coinpoker/") }) { result.unread += r["unread"] as? Int ?? 0 }
             readCap(r)
-            progress(result.sent, need.count)
+            if r["cap"] == nil { for key in batch.keys { now[key] = marks[key] } }
+            keepTaken()
+            progress(done, need.count)
             batch = [:]
             bytes = 0
         }
         for file in need {
             // One file that cannot be read must not stop the others. It is said at the end.
-            guard let data = try? Data(contentsOf: file.url) else {
+            guard let data = file.text.map({ Data($0.utf8) }) ?? (try? Data(contentsOf: file.url)) else {
                 unread += 1
                 continue
             }
-            if bytes > 0, bytes + data.count > Site.batchBytes { try await send(final: false) }
+            // CoinPoker's go by themselves: what the server cannot read is then theirs.
+            let other = batch.keys.first.map { $0.hasPrefix("coinpoker/") != file.key.hasPrefix("coinpoker/") } ?? false
+            if bytes > 0, other || bytes + data.count > Site.batchBytes { try await send(final: false) }
             batch[file.key] = String(decoding: data, as: UTF8.self)
             bytes += data.count
         }

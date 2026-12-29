@@ -6,6 +6,9 @@
 // decided on the server only, so any client — the site, the Mac app — gets the
 // same answer without a copy of the rule. Pure, like the rest of src/lib.
 
+import { cpIso } from './cpTime.mjs'
+import type { Site } from './site'
+
 /**
  * The player a Winamax file belongs to, from its own text: "Dealt to <name> ["
  * in a hand file, "Player : <name>" in a tournament summary. Null when it says
@@ -45,8 +48,8 @@ export function accountsByHero(stored: Record<string, string>): Record<string, s
 /** A tournament's hands and its summary are one thing: `x.txt` and `x_summary.txt`. */
 export const pairOf = (key: string) => key.replace(/(?:_summary)?\.txt$/, '')
 
-/** The YYYYMMDD a file name starts with (GGPoker puts "GG" before it); '' (oldest) when it has none. */
-const dayOf = (key: string) => /^(?:GG)?(\d{8})/.exec(key.slice(key.indexOf('/') + 1))?.[1] ?? ''
+/** The YYYYMMDD a file name starts with (with "GG" or "CP" before it off Winamax); '' (oldest) when it has none. */
+const dayOf = (key: string) => /^(?:GG|CP)?(\d{8})/.exec(key.slice(key.indexOf('/') + 1))?.[1] ?? ''
 
 /**
  * The name a GGPoker file is stored under, or null when the text is not one.
@@ -65,6 +68,75 @@ export function ggKey(name: string, head: string): string | null {
   return null
 }
 export const GG_FOLDER = 'ggpoker'
+export const CP_FOLDER = 'coinpoker'
+
+/** The sites whose files all go in one folder of the site's name; the rest are Winamax accounts. */
+export const siteOfKey = (key: string): Site => (key.startsWith(`${GG_FOLDER}/`) ? 'ggpoker' : key.startsWith(`${CP_FOLDER}/`) ? 'coinpoker' : 'winamax')
+
+const cpBlocks = (text: string) => text.replace(/^\uFEFF/, '').replace(/\r/g, '').split(/^(?=CoinPoker Hand #)/m).map(b => b.trim()).filter(Boolean)
+const cpNumber = (block: string) => /^CoinPoker Hand #(\d+)/.exec(block)?.[1] ?? ''
+/** In UTC, so a hand has the same day whichever zone its copy is written in. '' when the date is written some other way. */
+const cpTime = (block: string) => {
+  const m = /(\d{4}\/\d{2}\/\d{2} \d{1,2}:\d{2}:\d{2})(?: (\S+))?/.exec(block.split('\n', 1)[0])
+  return m ? cpIso(m[1], m[2]) : ''
+}
+const cpText = (blocks: string[]) =>
+  blocks.sort((a, b) => cpTime(a).localeCompare(cpTime(b)) || cpNumber(a).localeCompare(cpNumber(b))).join('\n\n') + '\n'
+
+export const isCpText = (head: string) => /^\s*CoinPoker Hand #\d/.test(head.replace(/^\uFEFF/, ''))
+
+/**
+ * A CoinPoker download as one file per day of cash, and one per tournament: { key: text }.
+ *
+ * CoinPoker sends one file for whatever dates were asked for, so the next download
+ * holds the same hands again under another name, and a whole history can be bigger
+ * than an account. By day, the same hands always have the same name, and the size
+ * limit and the grading can take the newest ones, as they do for the other sites.
+ *
+ * A tournament is named after the day of its first hand here. When another download
+ * starts halfway and lands on another day, the server puts the two together by the
+ * tournament's number (pairTournaments in server/ggParser.mjs).
+ */
+export function cpDays(text: string): Record<string, string> {
+  const days = new Map<string, Map<string, string>>()
+  const first = new Map<string, string>()
+  for (const b of cpBlocks(text).sort((x, y) => cpTime(x).localeCompare(cpTime(y)))) {
+    if (!cpNumber(b)) continue
+    let day = cpTime(b).slice(0, 10).replace(/-/g, '')
+    const tournament = /^Tournament '.*' '(\d+)' /m.exec(b)?.[1]
+    if (tournament) day = first.get(tournament) ?? (first.set(tournament, day), day)
+    // A date written some other way is still sent: the server then counts the hand as not read.
+    const key = `${CP_FOLDER}/CP${day || ' undated'} ${tournament ? `T${tournament}` : 'cash'}.txt`
+    const hands = days.get(key) ?? new Map<string, string>()
+    hands.set(cpNumber(b), b)
+    days.set(key, hands)
+  }
+  return Object.fromEntries([...days].map(([k, v]) => [k, cpText([...v.values()])]))
+}
+
+/**
+ * Two copies of one file as one, by hand number: a download can stop halfway through a
+ * day or a tournament. `held` wins, so nothing stored changes, except over a hand that was stored
+ * broken: `reads` says whether one can be read.
+ */
+export function mergeCpDay(held: string, sent: string, reads: (block: string) => boolean = () => true): string {
+  const hands = new Map(cpBlocks(sent).map(b => [cpNumber(b), b]))
+  for (const b of cpBlocks(held)) {
+    const other = hands.get(cpNumber(b))
+    if (other === undefined || other === b || reads(b) || !reads(other)) hands.set(cpNumber(b), b)
+  }
+  return cpText([...hands.values()])
+}
+
+/**
+ * A short mark of a text's content. Size tells a Winamax file that grew; two parts of
+ * one CoinPoker day can be different hands of the same size.
+ */
+export function markOf(text: string): string {
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193)
+  return `${text.length}.${(h >>> 0).toString(36)}`
+}
 
 /** Newest first by the date in the file name; two of one day in a fixed order. */
 export const newestFirst = (a: string, b: string) => dayOf(b).localeCompare(dayOf(a)) || (a < b ? 1 : a > b ? -1 : 0)

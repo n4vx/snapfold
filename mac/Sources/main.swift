@@ -1,10 +1,10 @@
-// Snapfold for Mac: a spade in the menu bar that uploads new Winamax hands.
+// Snapfold for Mac: a spade in the menu bar that uploads new Winamax and CoinPoker hands.
 //
 // It does nothing until "Sync now" is clicked: no timer, no watching the folder.
 // People play poker on this Mac while it is open.
 //
-// It reads one folder (Winamax's own hand histories), and sends new files to the
-// person's Snapfold account. It writes only its login and its settings.
+// It reads two folders (Winamax's hand histories and CoinPoker's log), and sends new
+// hands to the person's Snapfold account. It writes only its login and its settings.
 import AppKit
 import ServiceManagement
 import UserNotifications
@@ -131,22 +131,31 @@ final class App: NSObject, NSApplicationDelegate {
     // MARK: sync
 
     @objc private func syncNow() {
-        do {
-            let files = try Winamax.files()
-            Task { await sync(files) }
-        } catch {
-            problem = error.localizedDescription
-            refresh()
-            tell("Nothing to sync", error.localizedDescription)
-        }
+        Task { await sync() }
     }
 
-    private func sync(_ files: [HandFile]) async {
+    private func sync() async {
         guard !syncing else { return }
         syncing = true
         problem = nil
         refresh("Looking for new hands…")
+        var trouble: [String] = []
         do {
+            // Away from the menu, and gently: he may be playing.
+            // Trouble with one site must not hold back the other's hands. It is said at the end.
+            let store = self.store
+            let (files, said) = await Task.detached(priority: .utility) { () -> ([HandFile], [String]) in
+                var files: [HandFile] = [], trouble: [String] = []
+                do { files += try Winamax.files() } catch { trouble.append(error.localizedDescription) }
+                do {
+                    let cp = try CoinPoker.files(secret: CoinPoker.secret(in: store))
+                    files += cp.files
+                    if let s = cp.skipped { trouble.append(s) }
+                } catch { trouble.append(error.localizedDescription) }
+                return (files, trouble)
+            }.value
+            trouble = said
+            if files.isEmpty { throw trouble.isEmpty ? AppError(message: "No Winamax or CoinPoker hands on this Mac yet. Play a hand first.") : AppError(message: trouble.removeFirst()) }
             let r = try await site.upload(files) { done, all in
                 Task { @MainActor in
                     guard self.syncing else { return }
@@ -157,13 +166,17 @@ final class App: NSObject, NSApplicationDelegate {
             prefs.set(Date(), forKey: "last")
             var words = r.sent == 0 ? "Up to date" : "\(r.sent) new file\(r.sent == 1 ? "" : "s") uploaded"
             if let hands = r.hands { words += ", \(hands.formatted()) hands in your account" }
+            if r.unread > 0 { words += ". \(r.unread) CoinPoker hand\(r.unread == 1 ? "" : "s") left out (bomb pots, for example)" }
+            // Not read at all is a problem to see from the menu bar; a hand left out is a remark.
+            if files.allSatisfy({ $0.text == nil }), !trouble.isEmpty { problem = trouble.joined(separator: " ") }
+            if !trouble.isEmpty { words += ". " + trouble.joined(separator: " ") }
             prefs.set(words, forKey: "outcome")
             if r.full, let note = r.note {
                 problem = "Your Snapfold account is full"
                 notify(note)
-            } else if r.sent > 0 { notify([words + ".", r.note].compactMap { $0 }.joined(separator: " ")) }
+            } else if r.sent > 0 || problem != nil { notify([words.hasSuffix(".") ? words : words + ".", r.note].compactMap { $0 }.joined(separator: " ")) }
         } catch {
-            problem = error.localizedDescription
+            problem = ([error.localizedDescription] + trouble).joined(separator: " ")
             if (error as? AppError)?.loggedOut == true { site.forget() }
             notify(problem!)
         }

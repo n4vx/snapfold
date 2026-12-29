@@ -6,6 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import type { Hand } from '../lib/types'
+import { siteOfHand } from '../lib/site'
 import type { Snapshot } from '../lib/replay'
 import type { VillainStat } from '../lib/villains'
 import { dealtIn, positionsForHand } from '../lib/replay'
@@ -134,9 +135,9 @@ export default function PokerTable({ hand, snap, villainStats, allInEquities }: 
   const eqLeader = eqMax * eqScale
 
   const winIdx = snap.winner ? seats.findIndex(s => s.name === snap.winner) : -1
-  // GGPoker can run a board twice, so one player may win twice: show the lot.
+  // GGPoker and CoinPoker can run a board twice, so one player may win twice: show the lot.
   const wins = snap.winner ? hand.winners.filter(w => w.player === snap.winner).map(w => w.amount) : []
-  const winAmount = hand.site === 'ggpoker' ? wins.reduce((a, b) => a + b, 0) : wins[0] ?? 0
+  const winAmount = siteOfHand(hand) !== 'winamax' ? wins.reduce((a, b) => a + b, 0) : wins[0] ?? 0
   // the pot includes the winner's own chips — headline the true net gain
   const winNet = snap.winner ? winAmount - (snap.contrib[snap.winner] ?? 0) : 0
 

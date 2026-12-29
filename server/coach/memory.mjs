@@ -714,7 +714,7 @@ export function editVerdict(body) {
 // at the same instant can still race, and then the later click wins.
 
 /** A hand id as the app makes them — `wx:<the room's hand number>`. */
-const HAND_ID = /^(?:wx|gg):[A-Za-z0-9._-]{1,120}$/
+const HAND_ID = /^(?:wx|gg|cp):[A-Za-z0-9._-]{1,120}$/
 const reviewedFile = (hand, step) => path.join(PATHS.reviewed, `${hand.replace(/[^A-Za-z0-9._-]/g, '_')}@${step}.json`)
 
 export function readReviewed() {
@@ -745,7 +745,7 @@ export function readReviewed() {
  */
 export function editReviewed(body) {
   const { hand, step, reviewed } = body ?? {}
-  if (typeof hand !== 'string' || !HAND_ID.test(hand)) return { error: 'hand must be a hand id (wx:… or gg:…).' }
+  if (typeof hand !== 'string' || !HAND_ID.test(hand)) return { error: 'hand must be a hand id (wx:…, gg:… or cp:…).' }
   if (!Number.isInteger(step) || step < 0) return { error: 'step must be a whole number.' }
   if (typeof reviewed !== 'boolean') return { error: 'reviewed must be true or false.' }
   const file = reviewedFile(hand, step)

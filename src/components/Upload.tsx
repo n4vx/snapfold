@@ -63,6 +63,8 @@ function saidOf(r: ImportResult): { title: string; text: string } {
     c.unread &&
       (r.site === 'ggpoker'
         ? "Hands are left out when they are not normal Hold'em in dollars (Omaha or Short Deck, for example). If yours were, please report a bug."
+        : r.site === 'coinpoker'
+        ? "Hands are left out when they are not normal Hold'em (Omaha or bomb pots, for example). If yours were, please report a bug."
         : "Hands are left out when they are not normal Hold'em (Omaha or Short Deck, for example)."),
   ]
   return {
@@ -90,7 +92,7 @@ export default function Upload({ onOpen, onSent, site: from }: { onOpen: () => v
   const folderInput = useRef<HTMLInputElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const phone = onPhone()
-  const offerApp = site === 'winamax' && computer === 'mac' && window.location.hostname === MAC_APP.site
+  const offerApp = (site === 'winamax' || site === 'coinpoker') && computer === 'mac' && window.location.hostname === MAC_APP.site
 
   // A drop that misses the box would make the browser leave the page and open the file.
   useEffect(() => {
@@ -221,7 +223,11 @@ export default function Upload({ onOpen, onSent, site: from }: { onOpen: () => v
             <>
               <section className="up-app" aria-labelledby="up-app-title">
                 <p className="up-title" id="up-app-title">Get the Mac app</p>
-                <p>It finds your Winamax hands by itself. No folders to look for.</p>
+                <p>
+                  {site === 'coinpoker'
+                    ? 'It finds the hands you play in CoinPoker’s Mac app, and where you finished in tournaments. No email to wait for.'
+                    : 'It finds your Winamax hands by itself. No folders to look for.'}
+                </p>
                 <a className="btn primary" href={MAC_APP.download}>
                   Download for Mac
                 </a>
@@ -264,7 +270,7 @@ export default function Upload({ onOpen, onSent, site: from }: { onOpen: () => v
             }}
           >
             <p className="up-title">
-              {phase === 'sending' ? 'Sending your hands…' : site === 'ggpoker' ? 'Drop your PokerCraft zip here' : 'Drop your Winamax folder or a zip here'}
+              {phase === 'sending' ? 'Sending your hands…' : site === 'ggpoker' ? 'Drop your PokerCraft zip here' : site === 'coinpoker' ? 'Drop your CoinPoker file here' : 'Drop your Winamax folder or a zip here'}
             </p>
             <div className="up-buttons">
               <button className="btn" onClick={() => folderInput.current?.click()} disabled={phase === 'sending'}>
@@ -294,6 +300,17 @@ export default function Upload({ onOpen, onSent, site: from }: { onOpen: () => v
                 <li>Drag the zips into the box above.</li>
               </ol>
               <p className="small muted">GGPoker only keeps hands for a few months, so download them now and then.</p>
+            </div>
+          ) : site === 'coinpoker' ? (
+            <div className="up-steps">
+              <b>Where to find it</b>
+              <ol>
+                <li>In CoinPoker, open <b>PokerIntel</b>, then <b>Game History</b>, and choose <b>Cash Games</b> or <b>Tournaments</b>. Each is its own download.</li>
+                <li>Click <b>Download Hands</b>, choose <b>Lifetime</b> and click <b>Download</b>.</li>
+                <li>CoinPoker emails you a link. It can take a while, so check your spam too.</li>
+                <li>Download the file from that email and drag it into the box above.</li>
+              </ol>
+              <p className="small muted">CoinPoker’s file has your tournament hands but not where you finished. You can choose Lifetime every time: hands you already sent are not added twice.</p>
             </div>
           ) : (
           <div className="up-steps">

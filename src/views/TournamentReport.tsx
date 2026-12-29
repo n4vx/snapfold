@@ -219,7 +219,7 @@ export default function TournamentReport({
       items={[
         first ? fmtDate(first.timestamp) : null,
         !isCash && run ? `${money(run.buyInTotal)} buy-in` : null,
-        !isCash && !run ? 'no summary for this entry yet' : null,
+        !isCash && !run ? (first?.site === 'coinpoker' ? 'result not in CoinPoker’s file' : 'no summary for this entry yet') : null,
         first ? `${first.maxSeats}-max` : null,
         first && last ? `Hands #${first.index + 1}–${last.index + 1}` : null,
         entry && entry.of > 1 ? `entry ${entry.life} of ${entry.of} — the other ${entry.of === 2 ? 'run is' : 'runs are'} scored separately` : null,

@@ -40,7 +40,7 @@ rm -rf "$OUT"
 APP="$OUT/Snapfold.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create "$WORK/arm64" "$WORK/x86_64" -output "$APP/Contents/MacOS/Snapfold"
-cp Snapfold.icns "$APP/Contents/Resources/"
+cp Snapfold.icns coinpoker-log.js "$APP/Contents/Resources/"
 cat >"$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
