@@ -4,7 +4,8 @@ import { handsBySite, onSite, pickSite, SITE_MONEY, SITE_NAME, SITES, siteOfHand
 import { savedSite, saveSite } from './components/siteChoice'
 import { showMoneyIn } from './lib/format'
 import { hrefFor, navClick, PANEL_HREF, panelIn, parseHash, screenKey, TABS, wantsCoachDock, type Panel, type Tab } from './lib/nav'
-import { fetchHistory, LockedError, useAnalysisStatus } from './lib/api'
+import { fetchHistory, lastHistory, LockedError, useAnalysisStatus, type History } from './lib/api'
+import { forgetCopy } from './lib/lastCopy'
 import Front from './views/Front'
 import Upload from './components/Upload'
 import Settings from './views/Settings'
@@ -162,24 +163,45 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false)
   /** Set from /api/data: only the hosted server reports it. */
   const hostedRef = useRef(false)
+  /** Which upload is on screen, so an unchanged one is not drawn again. */
+  const heldTag = useRef<string | null>(null)
+  const show = useCallback((h: History) => {
+    heldTag.current = h.tag
+    hostedRef.current = !!(h.data as { hosted?: boolean }).hosted
+    setData(h.data)
+  }, [])
   const reload = useCallback(async () => {
     setRefreshing(true)
     try {
-      const d = await fetchHistory()
-      setData(d)
-      hostedRef.current = !!(d as { hosted?: boolean }).hosted
+      const h = await fetchHistory(heldTag.current)
+      if (h) show(h)
     } catch (e) {
       // Locked is its own outcome, not an error with a sad message.
-      if (e instanceof LockedError) setLocked(true)
-      else setError(String(e))
+      if (e instanceof LockedError) {
+        setData(null)
+        heldTag.current = null
+        setLocked(true)
+      } else setError(String(e))
     } finally {
       setRefreshing(false)
     }
-  }, [])
+  }, [show])
 
+  // The hands this browser had last time first, then the server's: see lib/lastCopy.ts.
   useEffect(() => {
-    void reload()
-  }, [reload])
+    void lastHistory().then(last => {
+      if (last?.data.hands?.length) show(last)
+      return reload()
+    })
+  }, [reload, show])
+  /** The server is taking its time over whether there are new hands. Said, because until it answers these may not be the latest. */
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    setSlow(false)
+    if (!refreshing) return
+    const t = setTimeout(() => setSlow(true), 1000)
+    return () => clearTimeout(t)
+  }, [refreshing])
 
   /**
    * Pick up hands played while the app is open.
@@ -681,6 +703,7 @@ export default function App() {
    */
   /** After an upload: the hands, read afresh. A reload, not a refetch: the grading reports are read once on load. Not the upload page again, whose address a reload would keep. */
   const openHands = () => {
+    forgetCopy() // it is from before the upload
     history.replaceState(null, '', '/')
     window.location.reload()
   }
@@ -831,6 +854,9 @@ export default function App() {
       .then(res => {
         if (!res.ok) return setLogoutFailed(true)
         resetAccount()
+        forgetCopy()
+        setData(null)
+        heldTag.current = null
         setPanel(null)
         setLocked(true)
         // Back at the front door; cleared so logging in writes the page again.
@@ -972,6 +998,7 @@ export default function App() {
                 {heroLine}
                 {/* The game's own count, for the slice on screen. */}
                 {tab === 'report' && <> · {scopedData.hands.length} hands</>}
+                {slow && <> · checking for new hands…</>}
               </>
             }
             room={roomTag}

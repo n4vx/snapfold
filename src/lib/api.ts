@@ -1,6 +1,7 @@
 // The browser's side of the server: the history, and the precomputed analysis.
 //
-// fetchHistory is a plain fetch. Everything below it is the analysis, which is a
+// The history is a plain fetch, with the browser's last copy shown first (see
+// lastCopy.ts). Everything below it is the analysis, which is a
 // subscription rather than a request — the server finishes tournaments while the
 // page is open, so views watch a store that polls and re-renders only when
 // something they care about actually moved. See the comments on `adopt` and
@@ -8,6 +9,7 @@
 // expensive work off these objects.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { errorSaid } from './errorSaid'
+import { forgetCopy, keepList, lastCopy, lastList, rememberCopy } from './lastCopy'
 import type { HistoryData } from './types'
 import type { CachedReport } from './analysisCache'
 import { fromCached } from './analysisCache'
@@ -32,18 +34,41 @@ export class LockedError extends Error {
   }
 }
 
-export async function fetchHistory(): Promise<HistoryData> {
-  const res = await fetch('/api/data')
-  if (res.status === 401) throw new LockedError()
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
-    throw new Error(errorSaid(body, res.status) || `API error ${res.status}`)
-  }
+export interface History {
+  data: HistoryData
+  /** Which upload it is; null when the server does not say. */
+  tag: string | null
+}
+
+const readHistory = async (res: Response): Promise<History> => {
   const data = await res.json()
   // The hosted server sends the stored history untouched (gzipped, never
   // unpacked), so it says "hosted" in a header rather than in the body.
   if (res.headers.get('x-snapfold-hosted')) data.hosted = true
-  return data
+  return { data, tag: res.headers.get('etag') }
+}
+
+/** The history as this browser last had it, or null. */
+export async function lastHistory(): Promise<History | null> {
+  const res = await lastCopy('/api/data')
+  return res ? readHistory(res).catch(() => null) : null
+}
+
+/** The history from the server. Null when it is still the one `held`. */
+export async function fetchHistory(held: string | null = null): Promise<History | null> {
+  const res = await fetch('/api/data')
+  if (res.status === 401) {
+    forgetCopy()
+    throw new LockedError()
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(errorSaid(body, res.status) || `API error ${res.status}`)
+  }
+  rememberCopy()
+  // Unpacking it again would redraw every screen with the same hands.
+  if (held && res.headers.get('etag') === held) return null
+  return readHistory(res)
 }
 
 // ——————————————————————————————————————————————— precomputed analysis
@@ -166,6 +191,15 @@ function adopt(prev: Record<string, CachedReport>, next: Record<string, CachedRe
  * genuinely something new to show.
  */
 async function poll() {
+  if (!openedOnLast) {
+    openedOnLast = true
+    // His grades as this browser last had them. The status below then says
+    // whether they moved, and only a new revision is downloaded.
+    const last = (await (await lastCopy('/api/analysis'))?.json().catch(() => null)) as AnalysisPayload | null | undefined
+    if (last?.reports && last.status && snapshot.revision === -1) {
+      emit({ ...snapshot, status: last.status, reports: last.reports, revision: last.status.revision })
+    }
+  }
   const status = await getJson<AnalysisStatus>('/api/analysis/status')
   if (!status) {
     // No such route (older server) or it is down — stop pretending we know.
@@ -194,6 +228,7 @@ async function poll() {
   }
 }
 
+let openedOnLast = false
 let timer: ReturnType<typeof setTimeout> | null = null
 
 /** A poll is in flight — so coming back to the tab cannot start a second loop. */
@@ -250,10 +285,15 @@ function subscribe(fn: () => void) {
   // Settled means hosted and already read: a view opening later gets what is
   // held, not another round trip for the same answer.
   if (!timer && !settled) {
+    // Once per page, not once per view mounting during the first poll.
+    const first = !solvesAsked
+    // Before the reports, so no count is drawn without the grades he changed.
+    if (first) {
+      snapshot = { ...snapshot, verdicts: overridesByHand(lastList<VerdictOverride>('verdicts')), solves: solvesByHand(lastList<SolvedSpotRef>('solves')) }
+    }
     tick()
     refreshVerdicts()
-    // Once per page, not once per view mounting during the first poll.
-    if (!solvesAsked) {
+    if (first) {
       solvesAsked = true
       void refreshSolves()
     }
@@ -325,6 +365,7 @@ export async function refreshSolves(): Promise<void> {
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const j = (await res.json()) as { items?: SolvedSpotRef[] }
     if (mine !== solvesSeq) return
+    keepList('solves', Array.isArray(j.items) ? j.items : [])
     const lists = solvesByHand(Array.isArray(j.items) ? j.items : [])
     let same = lists.size === snapshot.solves.size
     for (const [id, list] of lists) {
@@ -350,6 +391,7 @@ export async function refreshVerdicts(): Promise<void> {
     const res = await fetch('/api/coach/verdicts')
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const j = (await res.json()) as { items?: VerdictOverride[] }
+    keepList('verdicts', Array.isArray(j.items) ? j.items : [])
     const lists = overridesByHand(Array.isArray(j.items) ? j.items : [])
     // Keep each hand's array if its contents did not move: finalOf keys on it.
     for (const [id, list] of lists) {
