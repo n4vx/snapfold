@@ -188,11 +188,15 @@
   display: flex; align-items: center; gap: 17px;
   height: 66px; padding: 0 28px 0 21px; margin-bottom: 22px;
   /* The sidebar's colour, edge to edge: the page sits in a centred column, so
-     the band is extended to the window's edges with a shadow and clipped there. */
-  background: var(--rail);
-  box-shadow: 0 0 0 100vmax var(--rail);
-  clip-path: inset(0 -100vmax);
-  border-bottom: 1px solid var(--rule);
+     the band is painted out to the window's edges as a border image, which adds
+     no sideways scroll. Never clip this row (clip-path, overflow): the game,
+     night and tournament lists open below it and would be cut off with it. */
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(var(--rail), var(--rail)) fill 0 / 0 / 0 100vmax;
+}
+.pg-head::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px;
+  height: 1px; background: var(--rule);
 }
 /* The title row starts after the fixed wordmark (NavRail's .nr-brand). */
 .app-main > .pg-head { padding-left: calc(var(--wm-end) - 66px); }
@@ -337,7 +341,7 @@ html.reduce-motion *::after {
 
   /* The title line wraps under the bar: the page name and game, then the
      switch on a row of its own, then Open in coach. Not sticky — the bar is. */
-  .pg-head { position: static; height: auto; flex-wrap: wrap; gap: 10px 12px; padding: 12px 12px 14px; margin-bottom: 14px; }
+  .pg-head { position: relative; top: auto; height: auto; flex-wrap: wrap; gap: 10px 12px; padding: 12px 12px 14px; margin-bottom: 14px; }
   .app-main > .pg-head { padding-left: 12px; }
   .pg-center { position: static; left: auto; transform: none; order: 3; width: 100%; }
   .ss { width: 100%; }
