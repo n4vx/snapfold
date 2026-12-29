@@ -9,7 +9,7 @@
 // as "v1.01, then v1.02", so it is a plain counter, not semver. Forgetting to
 // bump it makes a new deploy claim to be the old one.
 
-export const VERSION = '2.55'
+export const VERSION = '2.56'
 declare const __BUILT_AT__: string
 declare const __COMMIT__: string
 
