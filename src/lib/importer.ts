@@ -21,7 +21,7 @@ export interface ImportResult {
   unread?: number
   /** Hands in everything handed over: new to the account, already there, and not readable. */
   counts?: { total: number; added: number; already: number; unread: number; /** Of `unread`, those in files sent just now. */ unreadSent: number; /** Tournament results sent just now and read. */ results: number }
-  /** The server started grading them. Not so for the owner's account, which his Mac grades. */
+  /** The server started grading them. */
   grading?: boolean
   /** Set when the account's size limit left files out: the server's own sentence. */
   capNote?: string

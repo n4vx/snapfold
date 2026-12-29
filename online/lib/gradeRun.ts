@@ -407,8 +407,8 @@ function partsLeft(f: PlanFile): Split[] {
  * again from the stored files each time the plan is read. Grades already made
  * are kept when their file falls out of it.
  *
- * For accounts other than his, after an upload (online/functions/import.ts):
- * his Mac's script decides what to grade for him, and nobody else has one.
+ * For every account, after an upload (online/functions/import.ts). It publishes
+ * FRIEND_MODEL, so a rollback to v1 (scripts/grade-online.mjs) must change that too.
  *
  * One run per account at a time, across every instance: the run takes the
  * account's 'grade' lease (store.ts, acquireLease) or does nothing. Checking

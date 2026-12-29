@@ -449,13 +449,15 @@ test("a friend's upload lands under their own account, and is graded there by it
   assert.equal(bodyOf(await call('data', { cookie: HIM })).hands[0].id, 'wx:HIS-HAND')
 })
 
-test('his upload is not graded by the server — his Mac does that', async () => {
+test('his upload is graded by the server, as everyone\'s is', async () => {
   const W = world()
   const key = 'novaplays/20261111_MINE(1)_real_holdem_no-limit.txt'
   const up = await call('import', { authorization: BEARER, method: 'POST', body: { files: { [key]: handFile('MINE', 'novaplays') } } })
   assert.equal(up.statusCode, 200)
-  assert.equal('grading' in bodyOf(up), false)
-  assert.equal(W.after.length, 0)
+  assert.equal(bodyOf(up).grading, true)
+  assert.equal(W.after.length, 1)
+  await Promise.all(W.after)
+  assert.ok(W.graded.length > 0)
   assert.deepEqual([...touched()], ['me'])
 })
 
@@ -1084,12 +1086,13 @@ test('nobody but the server can ask for the next run', async () => {
   }, { gradeMs: 700_000, answer: () => ({ status: 202 }) })
 })
 
-test('his account has no window and no progress of its own: plan still lists every file', async () => {
+test('his account has the same window as any other; plan still lists every file', async () => {
   const W = world()
   for (let i = 1; i <= 40; i++) W.db.me.history[`novaplays/f${i}.txt`] = { ...stored(i, 30), file: `novaplays/f${i}.txt` }
   const plan = bodyOf(await call('grade', { authorization: BEARER, method: 'POST', body: { action: 'plan', model: 'v2' } }))
   assert.equal(plan.files.length, 41)
-  assert.deepEqual(await progress({ cookie: HIM }), { handsTotal: 0, handsDone: 0, handsFailed: 0, handsRemaining: 0 })
+  const p = await progress({ cookie: HIM })
+  assert.ok(p.handsTotal >= 1000 && p.handsTotal < 1200 && p.handsRemaining > 0)
   assert.equal(W.after.length, 0)
 })
 

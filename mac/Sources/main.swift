@@ -1,4 +1,4 @@
-// Snapfold for Mac: a spade in the menu bar that uploads new Winamax and CoinPoker hands.
+// Snapfold Sync, the Mac app: a spade in the menu bar that uploads new Winamax and CoinPoker hands.
 //
 // It does nothing until "Sync now" is clicked: no timer, no watching the folder.
 // People play poker on this Mac while it is open.
@@ -51,9 +51,9 @@ final class App: NSObject, NSApplicationDelegate {
         accountItem.isEnabled = false
         let open = NSMenuItem(title: "Open Snapfold", action: #selector(openSite), keyEquivalent: "")
         let source = NSMenuItem(title: "Source code", action: #selector(openSource), keyEquivalent: "")
-        let version = NSMenuItem(title: "Version \(appVersion)", action: nil, keyEquivalent: "")
+        let version = NSMenuItem(title: "Snapfold Sync \(appVersion)", action: nil, keyEquivalent: "")
         version.isEnabled = false
-        let quit = NSMenuItem(title: "Quit Snapfold", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit Snapfold Sync", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         for i in [headline, detail, .separator(), syncItem, open, .separator(), loginItem, .separator(),
                   accountItem, outItem, .separator(), source, version, quit] {
             if i.action != nil, i !== quit { i.target = self }
@@ -97,7 +97,7 @@ final class App: NSObject, NSApplicationDelegate {
             if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
             else { try SMAppService.mainApp.register() }
         } catch {
-            tell("Could not change that", "Move Snapfold to your Applications folder, open it from there, and try again.")
+            tell("Could not change that", "Move Snapfold Sync to your Applications folder, open it from there, and try again.")
         }
         refresh()
     }
@@ -187,7 +187,7 @@ final class App: NSObject, NSApplicationDelegate {
 
     private func notify(_ text: String) {
         let c = UNMutableNotificationContent()
-        c.title = "Snapfold"
+        c.title = "Snapfold Sync"
         c.body = text
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
     }

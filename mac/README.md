@@ -1,11 +1,12 @@
-# Snapfold for Mac
+# Snapfold Sync for Mac
 
 A spade in the menu bar that uploads new Winamax and CoinPoker hands to your Snapfold account.
 
 ## Install
 
-1. Open `Snapfold.dmg` and drag Snapfold into Applications.
-2. Open Snapfold. macOS says it cannot check the app, because Snapfold does not
+1. Open `Snapfold.dmg` and drag Snapfold Sync into Applications.
+   (Version 1.0 was called Snapfold: drag that one to the Trash.)
+2. Open Snapfold Sync. macOS says it cannot check the app, because Snapfold does not
    pay for an Apple developer account. Click **Done**.
 3. Open **System Settings → Privacy & Security**, scroll down to the line about
    Snapfold and click **Open Anyway**. You do this once per version.

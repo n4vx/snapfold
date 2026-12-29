@@ -232,9 +232,9 @@ export default function Upload({ onOpen, onSent, site: from }: { onOpen: () => v
                   Download for Mac
                 </a>
                 <ol>
-                  <li>Open the download and drag Snapfold into Applications.</li>
+                  <li>Open the download and drag Snapfold Sync into Applications.</li>
                   <li>
-                    Open Snapfold. The first time, macOS blocks it: go to System Settings, then Privacy &amp; Security,
+                    Open Snapfold Sync. The first time, macOS blocks it: go to System Settings, then Privacy &amp; Security,
                     and click <b>Open Anyway</b>.
                   </li>
                   <li>

@@ -9,7 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import zlib from 'node:zlib'
 
-import { contentHash, uploadHistoryFiles, writePayloadIfChanged } from '../scripts/syncPayloads.mjs'
+import { contentHash, otherSiteFile, uploadHistoryFiles, writePayloadIfChanged } from '../scripts/syncPayloads.mjs'
 import { sourceKeyOf } from '../server/analyze.mjs'
 
 /** A database that answers selects from `rows` and records every statement. */
@@ -94,4 +94,13 @@ test('history files: a sync with nothing new writes nothing', async () => {
   const sql = fakeSql({ keys: [{ file: 'rioplays/a.txt', source_key: sourceKeyOf(Buffer.from(HAND, 'utf8')) }] })
   assert.deepEqual(await uploadHistoryFiles(sql, 'me', raw), [])
   assert.equal(sql.writes().length, 0)
+})
+
+test('the old sync knows when an account has hands from another site, which it would delete', async () => {
+  const asked = []
+  const sql = rows => ({ query: async (q, args) => (asked.push([q, args]), rows) })
+  assert.equal(await otherSiteFile(sql([]), 'me'), null)
+  assert.equal(await otherSiteFile(sql([{ file: 'coinpoker/CP20260102 cash.txt' }]), 'me'), 'coinpoker/CP20260102 cash.txt')
+  assert.match(asked[0][0], /ggpoker\/%.*coinpoker\/%/)
+  assert.deepEqual(asked[0][1], ['me'])
 })

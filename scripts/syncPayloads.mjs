@@ -129,3 +129,9 @@ async function writeHistoryFiles(sql, user, changed) {
   }
   return changed
 }
+
+/** A stored hand file from a site other than Winamax, or null. The script that asks would delete it. */
+export async function otherSiteFile(sql, user) {
+  const [row] = await sql.query(`select file from history_files where user_id = $1 and (file like 'ggpoker/%' or file like 'coinpoker/%') limit 1`, [user])
+  return row?.file ?? null
+}

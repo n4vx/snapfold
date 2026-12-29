@@ -1,5 +1,7 @@
 #!/bin/bash
-# Builds "Snapfold Sync.app" into /Applications: a spade in the Mac's menu bar.
+# The owner's OLD sync app, Winamax only. The app for everyone is in mac/ and is the one to use.
+#
+# Builds "Snapfold Sync Legacy.app" into /Applications: a spade in the Mac's menu bar.
 # No Claude, no Terminal window, no Dock icon.
 #
 # Opening it does nothing but put the spade up. "Sync now" in its menu starts
@@ -21,7 +23,7 @@ if [ -z "$SITE" ]; then
   echo "SNAPFOLD_URL is not set. Put the address of your site in .env.local." >&2
   exit 1
 fi
-APP="/Applications/Snapfold Sync.app"
+APP="/Applications/Snapfold Sync Legacy.app"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -49,14 +51,14 @@ on buildMenu:x
 	set statusItem to current application's NSStatusBar's systemStatusBar()'s statusItemWithLength:(current application's NSVariableStatusItemLength)
 	set m to current application's NSMenu's alloc()'s initWithTitle:"Snapfold"
 	m's setAutoenablesItems:false
-	set line1 to my addItem(m, "Snapfold Sync", missing value)
+	set line1 to my addItem(m, "Snapfold Sync Legacy", missing value)
 	set line2 to my addItem(m, "", missing value)
 	m's addItem:(current application's NSMenuItem's separatorItem())
 	set syncItem to my addItem(m, "Sync now", "syncNow:")
 	my addItem(m, "Open Snapfold", "openSite:")
 	my addItem(m, "Show details", "showLog:")
 	m's addItem:(current application's NSMenuItem's separatorItem())
-	my addItem(m, "Quit Snapfold Sync", "quitApp:")
+	my addItem(m, "Quit Snapfold Sync Legacy", "quitApp:")
 	statusItem's setMenu:m
 	my setIcon("suit.spade.fill", "")
 end buildMenu:

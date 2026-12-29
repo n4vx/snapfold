@@ -25,7 +25,7 @@ import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 
 import { parseHistoryDirs } from '../server/parser.mjs'
-import { changedHistoryFiles, contentHash, guardQuota, uploadHistoryFiles, writePayloadIfChanged } from './syncPayloads.mjs'
+import { changedHistoryFiles, contentHash, guardQuota, otherSiteFile, uploadHistoryFiles, writePayloadIfChanged } from './syncPayloads.mjs'
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const DRY = process.argv.includes('--dry')
@@ -163,7 +163,22 @@ if (!dirs.length) {
   process.exit(1)
 }
 
+/**
+ * This replaces the stored history with what is in the Winamax folder, so hands from
+ * another site would be lost. The Mac app in mac/ adds hands instead: use that one.
+ */
+async function winamaxOnly() {
+  const sql = DRY ? null : await pg()
+  if (!sql) return
+  const user = process.env.SNAPFOLD_USER_ID || 'me'
+  if (!(await otherSiteFile(sql, user))) return
+  console.error('Stopped, nothing was changed. This account also has GGPoker or CoinPoker hands, and this old sync would delete them.')
+  console.error('Use the Snapfold Sync app instead: it adds your new hands and keeps the others.')
+  process.exit(1)
+}
+
 async function push() {
+  await winamaxOnly()
   uploaded.length = 0
   // ——— 1. the parsed history ———
   console.log(`Reading ${dirs.length} history folder(s)…`)

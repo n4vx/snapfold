@@ -28,7 +28,7 @@
 // series of merges, each correct at the time.
 //
 // Per account: everything is read and written under the caller's data id
-// (online/lib/account.ts). For anyone but him, two more things happen:
+// (online/lib/account.ts). For anyone but him, one more thing happens:
 //
 //   - a size cap. The whole raw history of a friend's account may not pass
 //     SNAPFOLD_FRIEND_MAX_BYTES (5 MB unless set) nor FRIEND_MAX_FILES files,
@@ -44,9 +44,10 @@
 //     — `note` is a sentence to show as it is; `cap` is absent when everything
 //     fit. A `files` step where nothing at all fits is a 413 with the same `cap`
 //     beside `error`, and stores nothing.
-//   - grading. His Mac's script drives grading for him (scripts/grade-online.mjs);
-//     nobody else has one, so after answering, this grades what is not graded
-//     yet of their newest 1,000 hands, newest first (online/lib/gradeRun.ts,
+// For everyone, him included:
+//
+//   - grading. After answering, this grades what is not graded
+//     yet of the account's newest 1,000 hands, newest first (online/lib/gradeRun.ts,
 //     gradePending), and carries on in fresh runs until that is done: after
 //     the last batch of an upload (batches carry `final: false`, the last one
 //     `final: true`; a client that sends no `final` grades after every batch,
@@ -247,7 +248,6 @@ export default async function handler(req: any, res: any) {
       // Nothing to send means nothing new — but maybe grading that was cut
       // off and never carried on. Picked up here, quietly.
       if (
-        !owner &&
         !need.length &&
         Object.keys(stored).length &&
         (await acquireLease(dataId, 'grade-kick', 'kick', KICK_EVERY_SECONDS))
@@ -308,7 +308,7 @@ async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final:
   }
   // The last batch can bring nothing new and still be the one that was to start
   // the grading of those before it.
-  const gradeEarlierBatches = () => !owner && final === true && gradeLater(dataId)
+  const gradeEarlierBatches = () => final === true && gradeLater(dataId)
   if (!texts.length) {
     gradeEarlierBatches()
     return res.status(200).json({ added: 0, note: 'nothing changed', ...(seenBefore ? { seenHands: seenBefore, unreadHands: unreadBefore, unread: unreadBefore } : {}) })
@@ -381,9 +381,9 @@ async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final:
   await saveHistoryFiles(dataId, changed)
   await writePayload(dataId, DATA, data, { hands: data.hands.length, tournaments: data.tournaments.length })
 
-  // His Mac grades his. Anyone else's upload is graded here, after the
+  // Graded here, after the
   // answer — once per upload when the client marks its last batch.
-  const grading = !owner && (typeof final === 'boolean' ? final : true) && gradeLater(dataId)
+  const grading = (typeof final === 'boolean' ? final : true) && gradeLater(dataId)
 
   return res.status(200).json({
     added: texts.length,
@@ -393,7 +393,7 @@ async function takeFiles(dataId: DataId, owner: boolean, incoming: Files, final:
     duplicates: data.duplicates,
     unread,
     ...(counts ? { unreadHands, seenHands, newHands: data.hands.filter((h: { id: string }) => ids.has(h.id)).length } : {}),
-    ...(owner ? {} : { grading }),
+    grading,
     ...(cap ? { cap } : {}),
   })
 }

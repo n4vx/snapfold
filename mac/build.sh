@@ -1,7 +1,7 @@
 #!/bin/bash
-# Builds Snapfold.app for every Mac (Apple and Intel), and Snapfold.dmg to download.
+# Builds Snapfold Sync.app for every Mac (Apple and Intel), and Snapfold.dmg to download.
 #
-#   bash mac/build.sh            → mac/build/Snapfold.app and Snapfold.dmg
+#   bash mac/build.sh            → mac/build/Snapfold Sync.app and Snapfold.dmg
 #   bash mac/build.sh --test     → run mac/Tests first
 #
 # Needs only Apple's command line tools. The app is not signed by a paid Apple
@@ -37,7 +37,7 @@ for arch in arm64 x86_64; do
 done
 
 rm -rf "$OUT"
-APP="$OUT/Snapfold.app"
+APP="$OUT/Snapfold Sync.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create "$WORK/arm64" "$WORK/x86_64" -output "$APP/Contents/MacOS/Snapfold"
 cp Snapfold.icns coinpoker-log.js "$APP/Contents/Resources/"
@@ -45,7 +45,7 @@ cat >"$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Snapfold</string>
+  <key>CFBundleName</key><string>Snapfold Sync</string>
   <key>CFBundleIdentifier</key><string>app.snapf0ld.mac</string>
   <key>CFBundleExecutable</key><string>Snapfold</string>
   <key>CFBundleIconFile</key><string>Snapfold</string>

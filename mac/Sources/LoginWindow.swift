@@ -22,7 +22,7 @@ final class LoginWindow: NSObject, NSTextFieldDelegate {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 380, height: 10),
                           styleMask: [.titled, .closable], backing: .buffered, defer: false)
         super.init()
-        window.title = "Snapfold"
+        window.title = "Snapfold Sync"
         window.isReleasedWhenClosed = false
         title.font = .systemFont(ofSize: 17, weight: .bold)
         text.textColor = .secondaryLabelColor

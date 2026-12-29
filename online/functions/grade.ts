@@ -53,7 +53,7 @@
 // exactly as it was, and is finished by running it again.
 //
 // The work itself is online/lib/gradeRun.ts, shared with /api/import, which
-// grades a friend's upload by itself. This route is his: only the owner
+// grades every upload by itself. This route is his: only the owner
 // account may start a grade or publish; any account may read its own plan,
 // status, progress and export. `continue` is that grading carrying on when a
 // run is out of time: only the server can make one (gradeRun.ts, askToContinue).
@@ -120,7 +120,7 @@ export default async function handler(req: any, res: any) {
     }
 
     // Grading costs minutes of CPU per file, so only his account asks for it
-    // by hand. Anyone else's upload is graded by itself (/api/import →
+    // by hand. Every upload is graded by itself (/api/import →
     // gradePending); they may still read how that is going.
     if (!owner && (body.action === 'grade' || body.action === 'publish')) {
       return res.status(403).json({ error: 'Your uploads are graded automatically.' })
@@ -159,9 +159,7 @@ export default async function handler(req: any, res: any) {
       }
 
       case 'progress':
-        // The upload page asks while it is open. His hands are not graded by
-        // themselves, so for him there is nothing to follow.
-        if (owner) return res.status(200).json({ handsTotal: 0, handsDone: 0, handsFailed: 0, handsRemaining: 0 })
+        // The upload page asks while it is open.
         {
           const p = await gradeProgress(dataId)
           // Only while something is left: `limited` says it waits for tomorrow.
@@ -170,7 +168,7 @@ export default async function handler(req: any, res: any) {
         }
 
       case 'continue': {
-        if (owner || !(await isContinuation(dataId, body))) {
+        if (!(await isContinuation(dataId, body))) {
           return res.status(403).json({ error: 'Your uploads are graded automatically.' })
         }
         // Answered at once: the run that asked is near its own time limit.
