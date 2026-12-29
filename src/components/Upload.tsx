@@ -74,7 +74,7 @@ function saidOf(r: ImportResult): { title: string; text: string } {
 }
 
 /** `site` preselects one. A new account has none, and picks it first: the way in differs. */
-export default function Upload({ onOpen, onSent, site: from }: { onOpen: () => void; onSent?: () => void; site?: Site }) {
+export default function Upload({ onOpen, onSent, site: from, ask }: { onOpen: () => void; onSent?: () => void; site?: Site; /** Say what the site buttons are for. */ ask?: boolean }) {
   const [site, setSite] = useState<Site | null>(from ?? null)
   /** Where the last upload came from: what "Open my hands" shows. Saved only then, or the coach would change site before the screen does. */
   const [sent, setSent] = useState<Site | null>(null)
@@ -208,6 +208,7 @@ export default function Upload({ onOpen, onSent, site: from }: { onOpen: () => v
 
   return (
     <div className="acct-page">
+      {ask && phase !== 'sent' && <p className="up-title">Where did you play?</p>}
       {phase !== 'sent' && (
         <div className={`up-sites${site ? '' : ' first'}`} role="group" aria-label="The site you play on">
           {SITES.map(s => (
@@ -228,6 +229,12 @@ export default function Upload({ onOpen, onSent, site: from }: { onOpen: () => v
                     ? 'It finds the hands you play in CoinPoker’s Mac app, and where you finished in tournaments. No email to wait for.'
                     : 'It finds your Winamax hands by itself. No folders to look for.'}
                 </p>
+                {site === 'coinpoker' && (
+                  <p>
+                    <b>Played in your browser?</b> The app can’t see those hands. Upload the file CoinPoker emails you
+                    instead: the steps are below.
+                  </p>
+                )}
                 <a className="btn primary" href={MAC_APP.download}>
                   Download for Mac
                 </a>
@@ -395,7 +402,7 @@ export default function Upload({ onOpen, onSent, site: from }: { onOpen: () => v
                 if (sent) saveSite(sent)
                 onOpen()
               }}>
-              Open my hands
+              Open my {sent ? `${SITE_NAME[sent]} ` : ''}hands
             </button>
           </div>
         </div>

@@ -113,8 +113,8 @@ export function grainOf(scope: string): 'all' | 'night' | 'one' {
 
 export function ScopeSwitch({ game, scope, nights, events, latestFile, onScope }: ScopeSwitchProps) {
   const grain = grainOf(scope)
-  // Cash has tables, not tournaments: the segment says what it holds.
-  const oneLabel = game === 'cash' ? 'Table' : 'Tournament'
+  // Cash has tables and expressos are games: the segment says what it holds.
+  const oneLabel = game === 'cash' ? 'Table' : game === 'expresso' ? 'Game' : 'Tournament'
   const oneDefault = latestFile ? 'latest' : events[0]?.value ?? null
   const nightDefault = nights[0]?.value ?? null
   return (
@@ -131,6 +131,7 @@ export function ScopeSwitch({ game, scope, nights, events, latestFile, onScope }
         <ScopePicker
           className={`ss-pick${grain === 'night' ? ' on' : ''}`}
           grain="nights"
+          one={oneLabel.toLowerCase()}
           label="Night"
           listLabel="Which night"
           inactive={grain !== 'night'}
@@ -150,6 +151,7 @@ export function ScopeSwitch({ game, scope, nights, events, latestFile, onScope }
         <ScopePicker
           className={`ss-pick${grain === 'one' ? ' on' : ''}`}
           grain="tournaments"
+          one={oneLabel.toLowerCase()}
           label={oneLabel}
           listLabel={`Which ${oneLabel.toLowerCase()}`}
           inactive={grain !== 'one'}
@@ -161,7 +163,7 @@ export function ScopeSwitch({ game, scope, nights, events, latestFile, onScope }
           onChange={onScope}
         />
       ) : (
-        <button className="ss-seg" disabled title={`No ${oneLabel.toLowerCase()}s in this game yet`}>
+        <button className="ss-seg" disabled title={`No ${oneLabel.toLowerCase()}s played yet`}>
           {oneLabel}
         </button>
       )}

@@ -20,16 +20,18 @@ export const isSite = (s: unknown): s is Site => (SITES as unknown[]).includes(s
 export const siteOfHand = (h: Pick<Hand, 'site'>): Site => (isSite(h.site) ? h.site : 'winamax')
 const siteOfSummary = (t: TournamentSummary): Site => (isSite(t.site) ? t.site : 'winamax')
 
-/** The sites this history has hands from. */
-export const sitesIn = (hands: Pick<Hand, 'site'>[]): Site[] => SITES.filter(s => hands.some(h => siteOfHand(h) === s))
+/** How many hands there are from each. */
+export function handsBySite(hands: Pick<Hand, 'site'>[]): Record<Site, number> {
+  const n: Record<Site, number> = { winamax: 0, ggpoker: 0, coinpoker: 0 }
+  for (const h of hands) n[siteOfHand(h)]++
+  return n
+}
 
 /** The one asked for when there are hands from it; otherwise the one played most. */
 export function pickSite(hands: Pick<Hand, 'site'>[], wanted: unknown): Site {
-  const there = sitesIn(hands)
-  if (isSite(wanted) && there.includes(wanted)) return wanted
-  if (there.length < 2) return there[0] ?? 'winamax'
-  const count = (s: Site) => hands.filter(h => siteOfHand(h) === s).length
-  return there.reduce((most, s) => (count(s) > count(most) ? s : most))
+  const n = handsBySite(hands)
+  if (isSite(wanted) && n[wanted]) return wanted
+  return SITES.reduce((most, s) => (n[s] > n[most] ? s : most))
 }
 
 /** One site's part of a history: its hands, its results, and the names played under there. */

@@ -15,6 +15,7 @@ import { useAnalysisCache, useCoachNotes } from '../lib/api'
 import { fmtMoney, fmtDate, money } from '../lib/format'
 import { navClick } from '../lib/nav'
 import { STAT } from '../lib/statNames'
+import { gameOf } from '../lib/gameFormat'
 import { entriesIn } from '../lib/tournamentEntry'
 import { resolveAmounts } from '../lib/adviceText'
 import StatDelta, { THIN_HANDS } from '../components/StatDelta'
@@ -158,7 +159,7 @@ export default function NightReport({ data, session: current, onOpenHand, hrefFo
             items={[
               stats.session.label,
               isTournament
-                ? `${played} tournament${played === 1 ? '' : 's'}${entries > played ? ` · ${entries} entries` : ''}`
+                ? `${played} ${gameOf(current.hands[0]) === 'expresso' ? 'game' : 'tournament'}${played === 1 ? '' : 's'}${entries > played ? ` · ${entries} entries` : ''}`
                 : `${entries} table${entries === 1 ? '' : 's'}`,
               `${stats.play.hands} hands`,
               stats.money.unknown && stats.money.unknown < entries ? `${stats.money.unknown} without a result, not in these totals` : null,

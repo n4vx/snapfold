@@ -22,7 +22,7 @@ await esbuild.build({
   },
   bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
 })
-const { onSite, pickSite, sitesIn, nameFiles, cpDays, markOf, mergeCpDay, newestFirst, siteOfKey } = await import(out)
+const { onSite, pickSite, handsBySite, nameFiles, cpDays, markOf, mergeCpDay, newestFirst, siteOfKey } = await import(out)
 const { handStats, buildReplay, buildReport, villainStats, positionsForHand, groupSessions, sessionStats } = await engine()
 
 const FILE = 'CP20260102 cash.txt'
@@ -280,7 +280,7 @@ test('one site at a time, and no reads on codes', () => {
   const cp = one(steal())
   const gg = { ...cp, id: 'gg:1', site: 'ggpoker' }
   const wx = { ...cp, id: 'wx:1', site: 'winamax' }
-  assert.deepEqual(sitesIn([cp, wx, gg]), ['winamax', 'ggpoker', 'coinpoker'])
+  assert.deepEqual(handsBySite([cp, wx, gg]), { winamax: 1, ggpoker: 1, coinpoker: 1 })
   assert.equal(pickSite([cp, wx, gg], 'coinpoker'), 'coinpoker')
   assert.equal(pickSite([wx, gg, cp, cp], null), 'coinpoker')
   assert.equal(pickSite([wx], 'coinpoker'), 'winamax')

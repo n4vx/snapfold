@@ -26,7 +26,7 @@ await esbuild.build({
   },
   bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
 })
-const { onSite, pickSite, sitesIn, nameFiles, newestFirst, money, fmtAmount } = await import(out)
+const { onSite, pickSite, handsBySite, nameFiles, newestFirst, money, fmtAmount } = await import(out)
 const { handStats, buildReplay, buildReport, gameOf, villainStats, positionsForHand } = await engine()
 
 const seats = `Seat 1: Hero ($10 in chips)
@@ -242,7 +242,7 @@ test('one site at a time: euros and dollars never meet', () => {
   const gg = one(steal())
   const wx = { ...gg, id: 'wx:1', site: 'winamax', currency: '€', heroName: 'nova' }
   const data = { hands: [wx, gg, { ...wx, id: 'wx:2' }], tournaments: [{ file: 'a' }, { file: 'b', site: 'ggpoker' }], heroNames: ['Hero', 'nova'], heroName: 'Hero' }
-  assert.deepEqual(sitesIn(data.hands), ['winamax', 'ggpoker'])
+  assert.deepEqual(Object.entries(handsBySite(data.hands)).filter(e => e[1]).map(e => e[0]), ['winamax', 'ggpoker'])
   assert.equal(pickSite(data.hands, null), 'winamax')
   assert.equal(pickSite(data.hands, 'ggpoker'), 'ggpoker')
   assert.equal(pickSite([wx], 'ggpoker'), 'winamax', 'a site with no hands is not shown')

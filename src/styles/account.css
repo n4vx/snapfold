@@ -130,6 +130,26 @@
 .st-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 6px; }
 .st-note { font-size: 12.5px !important; color: var(--ink-3) !important; }
 
+/* Poker room: first in Settings, full width, because it changes every page. */
+.st-rooms { margin-bottom: 20px; }
+.st-room-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 12px; }
+.st-room {
+  display: grid; grid-template-columns: 18px 1fr; column-gap: 12px; row-gap: 3px; align-items: center; padding: 16px 18px; text-align: left;
+  background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 12px; color: var(--ink-2); cursor: pointer;
+}
+.st-room i { width: 18px; height: 18px; border: 2px solid var(--ink-3); border-radius: 50%; }
+.st-room b { font: 700 17px var(--font-display); color: var(--ink); }
+.st-room span { grid-column: 2; font-size: 12.5px; }
+.st-room:hover:not(:disabled) { border-color: var(--accent); }
+.st-room.on { background: var(--active); border-color: var(--accent); }
+.st-room.on i { border: 5px solid var(--accent); }
+.st-room:disabled { opacity: 0.5; cursor: default; }
+.st-room:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Upload hands: one column, wide enough for the steps. */
+.st.up-page { max-width: 860px; }
+.up-page .acct-page { max-width: none; }
+
 /* the shortcuts list — Settings and the rail's keyboard panel */
 .keys { margin: 0; }
 .keys-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 45px; border-bottom: 1px solid var(--rule); font-size: 14px; color: var(--ink); }
@@ -148,6 +168,7 @@
   .st-appearance { grid-template-columns: 1fr; }
   .st-heading h2 { font-size: 26px; }
   .st-card { padding: 16px; }
+  .st-room-list { grid-template-columns: 1fr; }
 }
 
 /* "Connect a key" in the coach scrolls here; clear the sticky title line. */

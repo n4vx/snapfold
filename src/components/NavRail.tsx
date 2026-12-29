@@ -6,8 +6,8 @@
 // where: the rail holds the six tabs, then (at the bottom) keyboard shortcuts,
 // Settings, the account and the build number. The game and the slice of
 // history moved into each page's title line (components/PageHeader.tsx), the
-// coach to that line's "Open in coach", and Refresh / Link folder into Settings →
-// Hand history.
+// coach to that line's "Open in coach", and Refresh to the
+// Upload hands page, which sits at the bottom with them.
 //
 // How it opens. Collapsed it is icons; it widens to 208px OVER the page (the
 // page never moves) when the pointer is on it or keyboard focus is inside it,
@@ -17,7 +17,7 @@
 //
 // Styles: src/styles/rail.css, prefixed nr-.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { hrefFor, navClick, type Tab } from '../lib/nav'
+import { hrefFor, navClick, PANEL_HREF, type Panel, type Tab } from '../lib/nav'
 import type { Game } from '../lib/gameFormat'
 import '../styles/rail.css'
 
@@ -40,6 +40,7 @@ const GLYPHS = {
   cash: 'M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3ZM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6',
   menu: 'M4 7h16M4 12h16M4 17h16',
   keyboard: 'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Zm2 4h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15h8',
+  upload: 'M12 16V4m-5 5 5-5 5 5M4 15v3q0 2 2 2h12q2 0 2-2v-3',
   bug: 'M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0ZM8 11h8M9.5 5.8 8 3.5m6.5 2.3L16 3.5M8 9.5 4.5 7.5M8 13H4m4 2.5-3.5 2.5M16 9.5l3.5-2M16 13h4m-4 2.5 3.5 2.5',
   caret: 'm6 9 6 6 6-6',
   spark: 'M10 3c1.2 6.4 2.5 7.7 9 9-6.5 1.3-7.8 2.6-9 9-1.3-6.4-2.6-7.7-9-9 6.4-1.3 7.7-2.6 9-9ZM19 2v6m-3-3h6m-2 11v4m-2-2h4',
@@ -76,20 +77,22 @@ export const TAB_LABEL: Record<Tab, string> = {
   quiz: 'Quiz',
 }
 
+export const PANEL_LABEL: Record<Panel, string> = { settings: 'Settings', upload: 'Upload hands' }
+
 export interface NavRailProps {
   tabs: Tab[]
   tab: Tab
   /** Where "Snapfold" goes — the home page chosen in Settings. */
   home: Tab
-  /** Settings is open over the current tab — it lights up instead of the tab. */
-  settings: boolean
+  /** Settings or Upload hands, open over the current tab — it lights up instead of the tab. */
+  panel: Panel | null
   /** Everything hrefFor needs for each tab's own address, item included. */
   game: Game | null
   scope: string
   itemFor: (t: Tab) => string | null
   step: number
   onTab: (t: Tab) => void
-  onSettings: () => void
+  onPanel: (p: Panel) => void
 
   /** Opens "Report a bug". Null when there is nobody to send one to (the local version). */
   onReportBug: (() => void) | null
@@ -149,7 +152,7 @@ export default function NavRail(p: NavRailProps) {
   }
 
   const cls = ['nr', open && 'open', escaped && 'escaped'].filter(Boolean).join(' ')
-  const here = p.settings ? 'Settings' : TAB_LABEL[p.tab]
+  const here = p.panel ? PANEL_LABEL[p.panel] : TAB_LABEL[p.tab]
 
   return (
     <div className="nr-slot">
@@ -196,7 +199,7 @@ export default function NavRail(p: NavRailProps) {
         <div className="nr-body">
           <div className="nr-group">
             {p.tabs.map(t => {
-              const on = !p.settings && p.tab === t
+              const on = !p.panel && p.tab === t
               return (
                 // Anchors, so cmd-click still opens a tab in a new browser tab.
                 <a
@@ -222,6 +225,22 @@ export default function NavRail(p: NavRailProps) {
 
           <div className="nr-space" />
 
+          <a
+            className={`nr-item${p.panel === 'upload' ? ' active' : ''}`}
+            href={PANEL_HREF.upload}
+            aria-current={p.panel === 'upload' ? 'page' : undefined}
+            aria-label={PANEL_LABEL.upload}
+            title={PANEL_LABEL.upload}
+            onClick={navClick(() => {
+              went()
+              p.onPanel('upload')
+            })}
+          >
+            <span className="nr-ico">
+              <RailIcon name="upload" />
+            </span>
+            <span className="nr-label">{PANEL_LABEL.upload}</span>
+          </a>
           {/* On a phone it is in Settings only (rail.css hides this one). */}
           {p.onReportBug && (
             <button
@@ -254,14 +273,14 @@ export default function NavRail(p: NavRailProps) {
             <span className="nr-label">Shortcuts</span>
           </button>
           <button
-            className={`nr-item${p.settings ? ' active' : ''}`}
+            className={`nr-item${p.panel === 'settings' ? ' active' : ''}`}
             onClick={() => {
               went()
-              p.onSettings()
+              p.onPanel('settings')
             }}
-            aria-pressed={p.settings}
+            aria-pressed={p.panel === 'settings'}
             aria-label="Settings"
-            title="Colours, your coach's AI key, and your hand history"
+            title="Your poker room, colours and your coach's AI key"
           >
             <span className="nr-ico">
               <RailIcon name="settings" />

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { HistoryData } from './lib/types'
-import { onSite, pickSite, SITE_MONEY, siteOfHand, sitesIn, type Site } from './lib/site'
+import { handsBySite, onSite, pickSite, SITE_MONEY, siteOfHand, type Site } from './lib/site'
 import { savedSite, saveSite } from './components/siteChoice'
 import { showMoneyIn } from './lib/format'
-import { hrefFor, isSettings, navClick, parseHash, SETTINGS_HREF, screenKey, TABS, wantsCoachDock, type Tab } from './lib/nav'
+import { hrefFor, navClick, PANEL_HREF, panelIn, parseHash, screenKey, TABS, wantsCoachDock, type Panel, type Tab } from './lib/nav'
 import { fetchHistory, LockedError, useAnalysisStatus } from './lib/api'
 import Front from './views/Front'
 import Upload from './components/Upload'
 import Settings from './views/Settings'
+import UploadHands from './views/UploadHands'
 import Guide, { guideSeen } from './components/Guide'
 import ReportBug from './components/ReportBug'
 import { loadAccount, resetAccount } from './lib/account'
@@ -32,7 +33,7 @@ import { applyReduceMotion, onReduceMotion, savedHome, savedReduceMotion } from 
 import { coachScopeForButton } from './components/coachRecent'
 import { coachWindowIsOpen, coachWindowScope, DOCK_COACH_MESSAGE, openCoachWindow } from './components/coachWindow'
 import type { ScopeOption } from './components/ScopePicker'
-import NavRail, { RailIcon, TAB_LABEL } from './components/NavRail'
+import NavRail, { PANEL_LABEL, RailIcon, TAB_LABEL } from './components/NavRail'
 import { groupSessions } from './lib/session'
 import { coachScopeFor, coachScopeForHandIn, filesFor, nightScope, resolveScope } from './lib/scope'
 import { usePublishViewedHand } from './lib/viewedHand'
@@ -49,8 +50,8 @@ export default function App() {
   const initial = useMemo(() => {
     const s = parseHash()
     const bare = !window.location.hash.replace(/^#\/?/, '').split('?')[0]
-    // Settings opened straight from its address has no tab under it: home.
-    return bare || isSettings() ? { ...s, tab: savedHome() as Tab } : s
+    // Settings or Upload opened straight from its address has no tab under it: home.
+    return bare || panelIn() ? { ...s, tab: savedHome() as Tab } : s
   }, [])
   /** Everything stored, whichever site it came from. Only the site filter below reads it. */
   const [allSites, setData] = useState<HistoryData | null>(null)
@@ -60,6 +61,7 @@ export default function App() {
   const data = useMemo(() => (allSites ? onSite(allSites, site) : null), [allSites, site])
   showMoneyIn(SITE_MONEY[site])
   const switchSite = setWantedSite as (s: Site) => void
+  const siteHands = useMemo(() => handsBySite(allSites?.hands ?? []), [allSites])
   const [error, setError] = useState<string | null>(null)
   /**
    * The API said no, which since the app itself went public is the ordinary
@@ -69,7 +71,8 @@ export default function App() {
   const [locked, setLocked] = useState(false)
   const [logoutFailed, setLogoutFailed] = useState(false)
   const acct = useAccount()
-  const [settings, setSettings] = useState(() => isSettings())
+  /** Settings or Upload hands, open over the current tab. */
+  const [panel, setPanel] = useState<Panel | null>(() => panelIn())
   /** The new-user guide, on the screen before there are any hands. Settings opens its own. */
   const [guide, setGuide] = useState(() => !guideSeen())
   const [tab, setTab] = useState<Tab>(initial.tab)
@@ -206,7 +209,7 @@ export default function App() {
   // write an entry for a place the browser already went to.
   const popping = useRef(false)
   const lastUrl = useRef<string | null>(null)
-  const lastSettings = useRef(settings)
+  const lastPanel = useRef(panel)
   const lastNav = useRef({ tab: initial.tab, game: initial.game, scope: initial.scope, item: initial.item })
 
   // Keep the URL in sync so a refresh lands exactly where you are — and, unlike
@@ -227,7 +230,7 @@ export default function App() {
       item: tab === 'lessons' ? lessonId : tab === 'quiz' ? quizTopic : tab === 'report' ? reportItem : replayPos.id,
       step: replayPos.step,
     }
-    const url = settings ? SETTINGS_HREF : hrefFor(here)
+    const url = panel ? PANEL_HREF[panel] : hrefFor(here)
     const prev = lastNav.current
     // A view that arrives empty and then picks its own default — the replayer
     // landing on a hand when you click the tab — is settling in, not navigating.
@@ -236,10 +239,10 @@ export default function App() {
     // Not on the report: its item only ever moves on a click (opening the
     // close calls), which is a place Back should return from.
     const settling = here.tab !== 'report' && prev.tab === here.tab && prev.scope === here.scope && !prev.item && !!here.item
-    const wasSettings = lastSettings.current
-    lastSettings.current = settings
-    // Opening or leaving Settings is always a step Back can undo.
-    const sameScreen = settings === wasSettings && (screenKey(here) === screenKey(prev) || settling)
+    const wasPanel = lastPanel.current
+    lastPanel.current = panel
+    // Opening or leaving Settings or Upload is always a step Back can undo.
+    const sameScreen = panel === wasPanel && (screenKey(here) === screenKey(prev) || settling)
     lastNav.current = { tab: here.tab, game: here.game, scope: here.scope, item: here.item }
     const fromBrowser = popping.current
     popping.current = false
@@ -250,16 +253,17 @@ export default function App() {
     // one. Otherwise Back would walk you through the hand one street at a time.
     if (sameScreen) history.replaceState(null, '', url)
     else history.pushState(null, '', url)
-  }, [inside, settings, tab, game, scope, replayPos, lessonId, quizTopic, reportItem])
+  }, [inside, panel, tab, game, scope, replayPos, lessonId, quizTopic, reportItem])
 
   // Back / Forward. Without this the address bar would move and the app would
   // sit still, which is worse than not moving at all.
   useEffect(() => {
     const onPop = () => {
       popping.current = true
-      // The tab under Settings stays as it was, so closing it goes back there.
-      if (isSettings()) return setSettings(true)
-      setSettings(false)
+      // The tab underneath stays as it was, so closing the panel goes back there.
+      const p = panelIn()
+      setPanel(p)
+      if (p) return
       const s = parseHash()
       setTab(s.tab)
       // Null only when the address carries no game, which is the pre-switch
@@ -350,7 +354,7 @@ export default function App() {
       ro.disconnect()
       window.removeEventListener('resize', publish)
     }
-  }, [data, tab, settings])
+  }, [data, tab, panel])
 
   /**
    * When the address names a hand, the game follows the hand.
@@ -675,13 +679,13 @@ export default function App() {
    * Settings, scrolled to the coach's connection — where "Connect a key" in a
    * coach that cannot answer sends him.
    */
-  /** After an upload: the hands, read afresh. Not Settings again, whose address a reload would keep. */
+  /** After an upload: the hands, read afresh. A reload, not a refetch: the grading reports are read once on load. Not the upload page again, whose address a reload would keep. */
   const openHands = () => {
     history.replaceState(null, '', '/')
     window.location.reload()
   }
   const showCoachSettings = useCallback(() => {
-    setSettings(true)
+    setPanel('settings')
     requestAnimationFrame(() =>
       requestAnimationFrame(() => document.getElementById('st-coach')?.scrollIntoView({ block: 'start' }))
     )
@@ -827,7 +831,7 @@ export default function App() {
       .then(res => {
         if (!res.ok) return setLogoutFailed(true)
         resetAccount()
-        setSettings(false)
+        setPanel(null)
         setLocked(true)
         // Back at the front door; cleared so logging in writes the page again.
         history.replaceState(null, '', '/')
@@ -843,26 +847,21 @@ export default function App() {
       <div className="loading-screen setup">
         <div className="setup-account">
           {acct.status === 'ready' && <span className="topbar-email">{acct.account.email}</span>}
-          <button className="refresh-btn" onClick={() => setSettings(v => !v)}>
-            <span className="refresh-label">{settings ? 'Back to upload' : 'Settings'}</span>
+          <button className="refresh-btn" onClick={() => setPanel(v => (v === 'settings' ? null : 'settings'))}>
+            <span className="refresh-label">{panel === 'settings' ? 'Back to upload' : 'Settings'}</span>
           </button>
           <button className="refresh-btn" onClick={logOut}>
             <span className="refresh-label">{logoutFailed ? 'Could not log out — try again.' : 'Log out'}</span>
           </button>
         </div>
         <div className="wordmark">SNAPFOLD</div>
-        {settings ? (
-          <Settings onOpenHands={openHands} />
+        {panel === 'settings' ? (
+          <Settings />
         ) : (
           <>
         {guide && <Guide last="Send my hands" onClose={() => setGuide(false)} />}
         <p className="setup-lede">Upload your first hands</p>
-        <Upload
-          onOpen={() => {
-            // A reload, not a refetch: the grading reports are read once on load.
-            window.location.reload()
-          }}
-        />
+        <Upload onOpen={openHands} />
           </>
         )}
       </div>
@@ -896,7 +895,7 @@ export default function App() {
 
   /** The game crumb, on the pages that follow the game switch. */
   const gameCrumb =
-    game && !settings && (tab === 'report' || tab === 'trends' || tab === 'lessons')
+    game && !panel && (tab === 'report' || tab === 'trends' || tab === 'lessons')
       ? { game, tally: gameTally, onChange: chooseGame }
       : null
 
@@ -905,21 +904,21 @@ export default function App() {
     <div className="app-frame">
       {/* The tabs, shortcuts, Settings, the account and the build number. The
           game and the slice of history live in the page's title line; Refresh
-          and the folder in Settings → Hand history. See components/NavRail.tsx. */}
+          is on the Upload hands page. See components/NavRail.tsx. */}
       <NavRail
         tabs={TABS}
         tab={tab}
         home={savedHome()}
-        settings={settings}
+        panel={panel}
         game={game}
         scope={scope}
         itemFor={t => (t === 'replayer' ? replayPos.id : t === 'lessons' ? lessonId : t === 'quiz' ? quizTopic : t === 'report' ? reportItem : null)}
         step={replayPos.step}
         onTab={t => {
-          setSettings(false)
+          setPanel(null)
           setTab(t)
         }}
-        onSettings={() => setSettings(v => !v)}
+        onPanel={p => setPanel(v => (v === p ? null : p))}
         onShortcuts={() => setShortcuts(true)}
         onReportBug={acct.status === 'ready' ? () => setBugOpen(true) : null}
         email={acct.status === 'ready' ? acct.account.email : null}
@@ -932,15 +931,15 @@ export default function App() {
         versionDetail={buildDetail()}
       />
       {/* The quiz fits the window instead of scrolling the page (rail.css). */}
-      <div className={`app-main${!settings && tab === 'quiz' ? ' app-fit' : ''}`}>
+      <div className={`app-main${!panel && tab === 'quiz' ? ' app-fit' : ''}`}>
       {/* The page's title line — on every page but the replayer, which draws
           its own header with the hand in it. */}
-      {settings ? (
+      {panel ? (
         <PageHeader
           headRef={headRef}
-          title="Settings"
+          title={PANEL_LABEL[panel]}
           action={
-            <button className="pg-back" onClick={() => setSettings(false)}>
+            <button className="pg-back" onClick={() => setPanel(null)}>
               Back to {TAB_LABEL[tab].toLowerCase()}
               <RailIcon name="arrow" size={17} />
             </button>
@@ -981,20 +980,16 @@ export default function App() {
           />
         )
       )}
-      <div className={`shell${!settings && tab === 'replayer' ? ' shell-bleed' : ''}`}>
+      <div className={`shell${!panel && tab === 'replayer' ? ' shell-bleed' : ''}`}>
       <div ref={contentTop} aria-hidden="true" />
-      <div key={settings ? 'settings' : tab} className="view-enter">
-        {settings && (
+      <div key={panel ?? tab} className="view-enter">
+        {panel === 'settings' && (
           <Settings
-            onOpenHands={openHands}
-            history={{
-              hosted: hostedRef.current,
-              refreshing,
-              onRefresh: () => void reload(),
-              hands: data.hands.length,
+            rooms={{
               site,
-              sites: sitesIn(allSites?.hands ?? []),
+              hands: siteHands,
               onSite: s => {
+                if (s === site) return
                 switchSite(s)
                 setGame(null)
                 setScope('all')
@@ -1002,10 +997,21 @@ export default function App() {
                 setReplayPos({ id: null, step: 0 })
                 setFocus(null)
               },
+              onUpload: () => setPanel('upload'),
             }}
           />
         )}
-        {!settings && tab === 'report' && (
+        {panel === 'upload' && (
+          <UploadHands
+            site={site}
+            hands={siteHands}
+            onOpenHands={openHands}
+            hosted={hostedRef.current}
+            refreshing={refreshing}
+            onRefresh={() => void reload()}
+          />
+        )}
+        {!panel && tab === 'report' && (
           // Both copies: the report picks per grain, and a career line cannot
           // be drawn from a filtered view while a tournament report is nothing
           // but one.
@@ -1025,17 +1031,17 @@ export default function App() {
             hrefForItem={(item: string | null) => hrefFor({ tab: 'report', game, scope, item, step: 0 })}
             onCoachHand={openCoachOnHand}
             onOpenTrends={() => {
-              setSettings(false)
+              setPanel(null)
               setTab('trends')
             }}
           />
         )}
-        {!settings && tab === 'trends' && (
+        {!panel && tab === 'trends' && (
           // `gameData`, not `scopedData`: a trend needs the whole run. Narrowed
           // to one tournament there is no trend, only that tournament.
           <Trends data={gameData} game={game} />
         )}
-        {!settings && tab === 'replayer' && (
+        {!panel && tab === 'replayer' && (
           <Replayer
             headerTools={
               // The game only. The All history / Night / Tournament switch is for
@@ -1054,8 +1060,8 @@ export default function App() {
             onCoachHand={openCoachOnHand}
           />
         )}
-        {!settings && tab === 'ranges' && <Ranges onCoach={openCoach} />}
-        {!settings && tab === 'lessons' && (
+        {!panel && tab === 'ranges' && <Ranges onCoach={openCoach} />}
+        {!panel && tab === 'lessons' && (
           // `gameData`, not `scopedData`: a lesson quoting your play quotes all
           // of that game, or its argument changes with the tournament dropdown.
           // It does follow the game switch, because a lesson written about his
@@ -1074,7 +1080,7 @@ export default function App() {
             hrefForHand={hrefForHandAnywhere}
           />
         )}
-        {!settings && tab === 'quiz' && (
+        {!panel && tab === 'quiz' && (
           // The coach's links in a quiz name hands from any game, so they use
           // the "anywhere" pair, like a written lesson's worked examples.
           <Quiz

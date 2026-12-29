@@ -60,6 +60,8 @@ interface Props {
    */
   inactive?: boolean
   onActivate?: () => void
+  /** What a single one is called: "tournament", or "game" for expressos. */
+  one?: string
   /** Labels the list for screen readers, e.g. "Which tournament". */
   listLabel?: string
 }
@@ -69,7 +71,7 @@ const dayOf = (iso: string) =>
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
 /** One row, whichever group it is in — nights and tournaments read the same. */
-function Row({ o, on, onPick }: { o: ScopeOption; on: boolean; onPick: (v: string) => void }) {
+function Row({ o, on, one, onPick }: { o: ScopeOption; on: boolean; one: string; onPick: (v: string) => void }) {
   return (
     <button className={`sp-row${on ? ' on' : ''}`} onClick={() => onPick(o.value)}>
       <span className="sp-name">
@@ -85,7 +87,7 @@ function Row({ o, on, onPick }: { o: ScopeOption; on: boolean; onPick: (v: strin
         <span className="sp-hands">{o.hands} hands</span>
         {/* A night of three tournaments is a different thing from one, and the
             count is how he tells them apart in the list. */}
-        {o.parts != null && o.parts > 1 && <span className="sp-hands">{o.parts} tournaments</span>}
+        {o.parts != null && o.parts > 1 && <span className="sp-hands">{o.parts} {one}s</span>}
         {/* Null while a tournament is still running, which is exactly when he
             is most likely to be looking for it. */}
         {o.net != null && <span className={o.net >= 0 ? 'pos' : 'neg'}>{fmtMoney(o.net)}</span>}
@@ -94,7 +96,7 @@ function Row({ o, on, onPick }: { o: ScopeOption; on: boolean; onPick: (v: strin
   )
 }
 
-export default function ScopePicker({ scope, nights, events, latestFile, onChange, grain: fixedGrain, label, className = '', inactive = false, onActivate, listLabel }: Props) {
+export default function ScopePicker({ scope, nights, events, latestFile, onChange, grain: fixedGrain, label, className = '', inactive = false, onActivate, listLabel, one = 'tournament' }: Props) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const wrap = useRef<HTMLDivElement>(null)
@@ -124,13 +126,13 @@ export default function ScopePicker({ scope, nights, events, latestFile, onChang
     if (scope === 'all') return 'All history'
     if (scope === 'latest') {
       const l = events.find(o => o.value === latestFile)
-      return l ? `Last tournament — ${l.label}` : 'Last tournament'
+      return l ? `Last ${one} — ${l.label}` : `Last ${one}`
     }
     const night = nights.find(o => o.value === scope)
     if (night) return `${night.label} — the whole night`
     const o = events.find(x => x.value === scope)
     return o ? `${o.label} · ${dayOf(o.date)} ${timeOf(o.date)}` : 'Pick a session'
-  }, [scope, nights, events, latestFile])
+  }, [scope, nights, events, latestFile, one])
 
   const match = (o: ScopeOption, q: string) =>
     `${o.label} ${dayOf(o.date)} ${timeOf(o.date)}`.toLowerCase().includes(q)
@@ -232,7 +234,7 @@ export default function ScopePicker({ scope, nights, events, latestFile, onChang
             {!query && fixedGrain === 'tournaments' && latestFile && (
               <>
                 <button className={`sp-row wide${scope === 'latest' ? ' on' : ''}`} onClick={() => pick('latest')}>
-                  <span className="sp-name">Last tournament</span>
+                  <span className="sp-name">Last {one}</span>
                   <span className="sp-meta">follows whatever you played most recently</span>
                 </button>
                 <div className="sp-sep" />
@@ -242,7 +244,7 @@ export default function ScopePicker({ scope, nights, events, latestFile, onChang
               <>
                 {latestFile && (
                   <button className={`sp-row wide${scope === 'latest' ? ' on' : ''}`} onClick={() => pick('latest')}>
-                    <span className="sp-name">Last tournament</span>
+                    <span className="sp-name">Last {one}</span>
                     <span className="sp-meta">follows whatever you played most recently</span>
                   </button>
                 )}
@@ -255,7 +257,7 @@ export default function ScopePicker({ scope, nights, events, latestFile, onChang
             )}
 
             {rows.map(o => (
-              <Row key={o.value} o={o} on={scope === o.value} onPick={pick} />
+              <Row key={o.value} o={o} one={one} on={scope === o.value} onPick={pick} />
             ))}
 
             {!rows.length && (

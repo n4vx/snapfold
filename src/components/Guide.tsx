@@ -83,7 +83,7 @@ const SLIDES: { name: string; icon: Parameters<typeof RailIcon>[0]['name']; pics
         <ol className="gd-steps">
           <Card src="step-play" title="1. Play">Play as usual. Snapfold is for afterwards.</Card>
           <Card src="step-send" title="2. Send your hands">
-            One click with the Mac app, or drop them on the site. Next time, you’ll find this in Settings.
+            One click with the Mac app, or drop them on the site. Next time, you’ll find this under Upload hands.
           </Card>
           <Card src="step-mistakes" title="3. See your mistakes">Open the tournament and go through the red ones.</Card>
           <Card src="step-coach" title="4. Ask the coach">Find out why, and what to do next time.</Card>
@@ -99,7 +99,7 @@ const SLIDES: { name: string; icon: Parameters<typeof RailIcon>[0]['name']; pics
       <Screen src="upload" alt="The upload page, with the Mac app to download" phoneLeft title="Send your hands">
         <p>
           On a Mac with Winamax or CoinPoker, get the app. After you play, click <b>Sync now</b> and your new hands are sent. On
-          Windows or with GGPoker, drop your files on the site. Next time, that’s in <b>Settings</b>, under Hand history.
+          Windows or with GGPoker, drop your files on the site. Next time, that’s <b>Upload hands</b>, in the menu.
         </p>
         <p>The first time, grading takes about 20 minutes. You can look around while it runs.</p>
       </Screen>

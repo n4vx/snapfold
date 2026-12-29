@@ -7,7 +7,8 @@ const { outputFiles } = await build({ entryPoints: ['src/lib/nav.ts'], bundle: t
 const nav = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 
 test('only the settings address opens Settings', () => {
-  assert.equal(nav.isSettings(nav.SETTINGS_HREF), true)
-  assert.equal(nav.isSettings('#/settings?x=1'), true)
-  for (const h of ['', '#/', '#/report?scope=all', '#/lessons/settings', '#/settingsx']) assert.equal(nav.isSettings(h), false, h)
+  assert.equal(nav.panelIn(nav.PANEL_HREF.settings), 'settings')
+  assert.equal(nav.panelIn(nav.PANEL_HREF.upload), 'upload')
+  assert.equal(nav.panelIn('#/settings?x=1'), 'settings')
+  for (const h of ['', '#/', '#/report?scope=all', '#/lessons/settings', '#/settingsx', '#/uploads']) assert.equal(nav.panelIn(h), null, h)
 })

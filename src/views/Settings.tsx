@@ -1,16 +1,15 @@
-// Settings: how the app looks, the keys, the coach's AI key, and the hands.
+// Settings: which poker room the app shows, how it looks, the keys, and the coach's AI key.
 //
-// Laid out per the full-app design (Dec 2026): Appearance (colour, a live felt
-// preview, reduce motion) and the keyboard shortcuts on the left; the coach's
-// connection and the hand history on the right. Refresh and Link folder moved
-// here from the old top bar — they are things he does now and then, not
-// places he goes.
+// The poker room comes first and full width: it changes every page, and as a
+// small switch among the upload steps nobody saw that it did. Under it, per the
+// full-app design (Dec 2026): Appearance (colour, a live felt preview, reduce
+// motion) and the keyboard shortcuts on the left; the coach's connection on the
+// right. Sending hands has its own page: views/UploadHands.tsx.
 import { useState } from 'react'
 import { loadAccount, providerName, removeKey } from '../lib/account'
 import { useAccount } from '../lib/useAccount'
 import KeyForm from '../components/KeyForm'
-import Upload from '../components/Upload'
-import { SITE_NAME, type Site } from '../lib/site'
+import { SITE_NAME, SITES, type Site } from '../lib/site'
 import ReportBug from '../components/ReportBug'
 import { SOURCE_URL } from '../lib/sourceUrl'
 import MiniTable from '../components/MiniTable'
@@ -20,26 +19,21 @@ import Guide from '../components/Guide'
 import { applyHue, applyReduceMotion, HUE_PRESETS, saveHome, savedHome, savedHue, savedReduceMotion, type HomeTab, saveDictation, savedDictation, type DictationChoice } from '../components/appearance'
 import '../styles/account.css'
 
-/** What Settings → Hand history needs from the app. Absent on the empty-account screen. */
-export interface HistoryControls {
-  /** Hosted, hands arrive by upload, so there is nothing for Refresh to read. */
-  hosted: boolean
-  refreshing: boolean
-  onRefresh: () => void
-  hands: number
-  /** The poker site on screen, and the ones there are hands from. */
+/** The poker rooms, for the selector. Absent on the empty-account screen: there is nothing to choose from yet. */
+export interface Rooms {
+  /** The one on screen. */
   site: Site
-  sites: Site[]
+  hands: Record<Site, number>
   onSite: (s: Site) => void
+  onUpload: () => void
 }
 
-export default function Settings({ onOpenHands, history }: { onOpenHands: () => void; history?: HistoryControls }) {
+export default function Settings({ rooms }: { rooms?: Rooms }) {
   const acct = useAccount()
   const [changing, setChanging] = useState(false)
   const [bugOpen, setBugOpen] = useState(false)
   const [guideOpen, setGuideOpen] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [uploaded, setUploaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const remove = async () => {
@@ -74,6 +68,39 @@ export default function Settings({ onOpenHands, history }: { onOpenHands: () => 
         <h2>Settings</h2>
         <p>Appearance and account preferences</p>
       </div>
+      {rooms && (
+        <section className="st-card st-rooms" aria-labelledby="st-room">
+          <h3 id="st-room">Poker room</h3>
+          <p>
+            Snapfold currently shows one site at a time. Select the site you want to analyze: every page and the coach
+            switch to it. Saved on this device.
+          </p>
+          <div className="st-room-list" role="radiogroup" aria-labelledby="st-room">
+            {SITES.map(s => {
+              const on = rooms.site === s
+              const n = rooms.hands[s]
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  className={`st-room${on ? ' on' : ''}`}
+                  disabled={!n}
+                  onClick={() => rooms.onSite(s)}
+                >
+                  <i aria-hidden="true" />
+                  <b>{SITE_NAME[s]}</b>
+                  <span>{n ? `${n.toLocaleString('en')} hand${n === 1 ? '' : 's'}` : 'No hands yet'}</span>
+                </button>
+              )
+            })}
+          </div>
+          <p className="st-note">
+            Playing somewhere else too? <button type="button" className="st-link" onClick={rooms.onUpload}>Upload hands</button>
+          </p>
+        </section>
+      )}
       <div className="st-columns">
         <div className="st-pile">
           <section className="st-card" aria-labelledby="st-appearance">
@@ -232,50 +259,6 @@ export default function Settings({ onOpenHands, history }: { onOpenHands: () => 
                 </div>
               </div>
             )}
-          </section>
-
-          <section className="st-card" aria-labelledby="st-history">
-            <h3 id="st-history">Hand history</h3>
-            {history && (
-              <>
-                {/* After an upload the old count would sit above the new one. */}
-                {!uploaded && <p>
-                  {history.hands.toLocaleString()} {SITE_NAME[history.site]} hands in your account.
-                  {!history.hosted && ' New hands are picked up on their own; Refresh is for when you do not want to wait.'}
-                </p>}
-                {!history.hosted && (
-                  <div className="st-actions">
-                    <button className="btn" onClick={history.onRefresh} disabled={history.refreshing}>
-                      {history.refreshing ? 'Refreshing…' : 'Refresh'}
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-            {history && history.sites.length > 1 && (
-              <div className="st-motion st-dictation">
-                <div>
-                  <h4 id="st-site-label">Poker site</h4>
-                  <p>Reports, trends and the coach show one site at a time.</p>
-                </div>
-                <div className="st-seg" role="radiogroup" aria-labelledby="st-site-label">
-                  {history.sites.map(s => (
-                    <button
-                      key={s}
-                      type="button"
-                      role="radio"
-                      aria-checked={history.site === s}
-                      className={history.site === s ? 'on' : ''}
-                      onClick={() => history.onSite(s)}
-                    >
-                      {SITE_NAME[s]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            <h4 className="st-sub">Upload hands</h4>
-            <Upload key={history?.site} onOpen={onOpenHands} onSent={() => setUploaded(true)} site={history?.site} />
           </section>
         </div>
         <p className="st-note">

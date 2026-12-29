@@ -114,7 +114,7 @@ export const noTournament = file => {
 /** `from`: the site the name belongs to, or nothing when it does not say. */
 function notHere(what, name, from) {
   if (from && from !== here()) {
-    return `"${name}" is a ${SITE_NAMES[from]} ${what}, and Snapfold is showing ${SITE_NAMES[here()]}. It is not lost: he can switch site in Settings, under Hand history, then ask again.`
+    return `"${name}" is a ${SITE_NAMES[from]} ${what}, and Snapfold is showing ${SITE_NAMES[here()]}. It is not lost: he can switch site at the top of Settings, under Poker room, then ask again.`
   }
   return `No ${what} matching "${name}".`
 }

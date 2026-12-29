@@ -128,13 +128,15 @@ export function wantsCoachDock(hash = window.location.hash): boolean {
 }
 
 /**
- * Settings has an address but is not a tab: it opens over whichever tab he was
- * on, and "Back to report" returns there. So it is asked separately from the
- * NavState, which always names a tab.
+ * Settings and Upload hands have an address but are not tabs: they open over
+ * whichever tab he was on, and "Back to report" returns there. So they are asked
+ * separately from the NavState, which always names a tab.
  */
-export const SETTINGS_HREF = '#/settings'
-export function isSettings(hash = window.location.hash): boolean {
-  return hash.replace(/^#\/?/, '').split(/[/?]/)[0] === 'settings'
+export type Panel = 'settings' | 'upload'
+export const PANEL_HREF: Record<Panel, string> = { settings: '#/settings', upload: '#/upload' }
+export function panelIn(hash = window.location.hash): Panel | null {
+  const first = hash.replace(/^#\/?/, '').split(/[/?]/)[0]
+  return first === 'settings' || first === 'upload' ? first : null
 }
 
 export function parseHash(hash = window.location.hash): NavState {
