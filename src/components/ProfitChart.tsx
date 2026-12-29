@@ -11,11 +11,13 @@ export interface ChartPoint {
 interface Props {
   points: ChartPoint[]
   height?: number
+  /** Name the months along the bottom. The line is one step per result, so a busy month is a wide one. */
+  months?: boolean
 }
 
 const PAD = { l: 46, r: 14, t: 14, b: 26 }
 
-export default function ProfitChart({ points, height = 240 }: Props) {
+export default function ProfitChart({ points, height = 240, months = false }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const [hover, setHover] = useState<number | null>(null)
   const H = height
@@ -68,6 +70,15 @@ export default function ProfitChart({ points, height = 240 }: Props) {
   }
 
   const gridVals = niceTicks(min, max, 4)
+  const monthMarks: { x: number; label: string }[] = []
+  if (months)
+    points.forEach((p, i) => {
+      if (i && p.t.slice(0, 7) === points[i - 1].t.slice(0, 7)) return
+      const prev = monthMarks[monthMarks.length - 1]
+      // A month too short to name is left unnamed rather than printed over its neighbour.
+      if ((prev && xs[i] - prev.x < 38) || xs[i] > W - PAD.r - 24) return
+      monthMarks.push({ x: xs[i], label: new Date(p.t).toLocaleDateString('en-US', { month: 'short' }) })
+    })
 
   return (
     <div ref={wrapRef} style={{ position: 'relative' }} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
@@ -94,6 +105,11 @@ export default function ProfitChart({ points, height = 240 }: Props) {
           )
         })}
         <line x1={PAD.l} x2={W - PAD.r} y1={zeroY} y2={zeroY} stroke="var(--ink-3)" strokeWidth="1" strokeDasharray="4 4" />
+        {monthMarks.map(m => (
+          <text key={m.x} x={m.x} y={H - 7} fontSize="11" fill="var(--ink-3)" fontFamily="var(--font-body)">
+            {m.label}
+          </text>
+        ))}
         <path d={area} fill="url(#areaGrad)" />
         <path d={path} fill="none" stroke="var(--gold)" strokeWidth="2" strokeLinejoin="round" />
         {hover != null && (
@@ -119,7 +135,7 @@ export default function ProfitChart({ points, height = 240 }: Props) {
   )
 }
 
-function niceTicks(min: number, max: number, count: number): number[] {
+export function niceTicks(min: number, max: number, count: number): number[] {
   const span = max - min || 1
   const step = Math.pow(10, Math.floor(Math.log10(span / count)))
   const err = span / count / step

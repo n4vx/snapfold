@@ -20,17 +20,20 @@ import {
   luckTrend,
   monthlyMoney,
   monthlyProgress,
+  profitLine,
   qualityTrend,
   statTrend,
   MIN_POINTS,
   type GradedDecision,
+  type MonthMoney,
 } from '../lib/trends'
 import { comboOf } from '../lib/handCard'
 import { summaryEntries } from '../lib/tournamentEntry'
 import { useAnalysisCache, useAnalysisStatus, analysisNote } from '../lib/api'
 import { computeLuck, type LuckSummary } from '../lib/luck'
 import TrendChart from '../components/TrendChart'
-import MonthChart, { Sparkline, type MonthPoint } from '../components/trends/MonthChart'
+import ProfitChart from '../components/ProfitChart'
+import MonthChart, { MonthBars, Sparkline, type MonthPoint } from '../components/trends/MonthChart'
 import {
   goodByMonth,
   mistakesByStack,
@@ -42,7 +45,7 @@ import {
 } from '../lib/mistakeBreakdown'
 import HandGrid from '../components/HandGrid'
 import MonthTable from '../components/MonthTable'
-import { fmtDate } from '../lib/format'
+import { fmtDate, fmtMoney, money as cash, moneySign } from '../lib/format'
 import { STAT } from '../lib/statNames'
 import '../styles/trends.css'
 import '../styles/dashboard.css'
@@ -56,13 +59,14 @@ interface Props {
 /** The four the trend charts draw, in reading order. */
 const TRACKED = ['vpip', 'pfr', 'threeBet', 'wtsd'] as const
 
-/** The four cards at the top: one is the big chart at a time. */
-type Metric = 'good' | 'vpip' | 'pfr' | 'threeBet'
+/** The cards at the top: one is the big chart at a time. */
+type Metric = 'good' | 'vpip' | 'pfr' | 'threeBet' | 'profit'
 const METRICS: { key: Metric; label: string; help: string }[] = [
   { key: 'good', label: 'Good decisions', help: 'Share of your graded decisions marked good (your own corrections applied).' },
   { key: 'vpip', label: 'VPIP', help: STAT.vpip.meaning },
   { key: 'pfr', label: 'PFR', help: STAT.pfr.meaning },
   { key: 'threeBet', label: '3-bet', help: STAT.threeBet.meaning },
+  { key: 'profit', label: 'Profit', help: 'What the month did to your account: what you won minus what you paid.' },
 ]
 
 const monthShort = (m: string) =>
@@ -70,6 +74,14 @@ const monthShort = (m: string) =>
 const monthLong = (m: string) =>
   new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 const pct = (v: number | null) => (v == null ? '—' : `${Math.round(v)}%`)
+/** Whole euros once there are a hundred of them: it is read across a row of months. */
+const short = (v: number) => {
+  if (Math.abs(v) < 100) return fmtMoney(v)
+  const n = Math.round(Math.abs(v)).toLocaleString('en')
+  return `${v < 0 ? '−' : '+'}${moneySign() === '$' ? `$${n}` : `${n}€`}`
+}
+const moneyTick = (v: number) => `${v < 0 ? '−' : ''}${moneySign() === '$' ? `$${Math.abs(v)}` : `${Math.abs(v)}€`}`
+const show = (k: Metric, v: number | null) => (k !== 'profit' ? pct(v) : v == null ? '—' : short(v))
 const pp = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v))} pp`
 
 export default function Trends({ data, game }: Props) {
@@ -212,6 +224,16 @@ export default function Trends({ data, game }: Props) {
       cash: allStats.filter(s => s.gameType === 'cashgame').map(s => ({ t: s.timestamp, net: s.netChips })),
     })
   }, [data.tournaments, data.hands, hero, format, stats])
+  /** The same line the Report draws, so the two pages cannot disagree. */
+  const profit = useMemo(
+    () => profitLine({ tournaments: data.tournaments, hands: data.hands, stats: format === 'all' ? stats : handStats(data.hands, hero) }).points,
+    [data.tournaments, data.hands, hero, format, stats]
+  )
+  /** Tournaments whose file never said where he finished: their money is not zero, it is not known. */
+  const noResult = useMemo(() => {
+    const known = new Set(data.tournaments.map(t => t.file.replace(/_summary\.txt$/, '.txt')))
+    return new Set(data.hands.filter(h => h.gameType === 'tournament' && !known.has(h.file)).map(h => h.file)).size
+  }, [data])
 
   const tooFew = trend.points.length === 0
 
@@ -228,10 +250,14 @@ export default function Trends({ data, game }: Props) {
   const win = useMemo(() => (lastMonth ? monthWindow(lastMonth, period) : []), [lastMonth, period])
 
   const valueOf = (m: string, k: Metric): number | null =>
-    k === 'good' ? goodMonths.get(m)?.rate ?? null : rowByMonth.get(m)?.[k] ?? null
+    k === 'profit' ? money.months.get(m)?.net ?? null : k === 'good' ? goodMonths.get(m)?.rate ?? null : rowByMonth.get(m)?.[k] ?? null
   const sampleOf = (m: string, k: Metric): string => {
     const r = rowByMonth.get(m)
     if (k === 'good') return `${goodMonths.get(m)?.decisions ?? 0} graded decisions`
+    if (k === 'profit') {
+      const e = money.months.get(m)?.entries ?? 0
+      return e ? `${e} ${e === 1 ? 'entry' : 'entries'}` : `${r?.hands ?? 0} hands`
+    }
     if (k === 'threeBet') return `${r?.threeBetOpps ?? 0} spots facing one raise`
     return `${r?.hands ?? 0} hands`
   }
@@ -242,6 +268,11 @@ export default function Trends({ data, game }: Props) {
   const byStreetSel = useMemo(() => mistakesByStreet(decisions, breakdownMonth), [decisions, breakdownMonth])
   const byStackSel = useMemo(() => mistakesByStack(decisions, breakdownMonth), [decisions, breakdownMonth])
 
+  const pickMonth = (m: string) => {
+    setPicked(m)
+    setScopeAll(false)
+  }
+
   /** First and last month in the window that have a figure — the change on each card. */
   const change = (k: Metric): { delta: number; from: string } | null => {
     const have = win.filter(m => valueOf(m, k) != null)
@@ -250,7 +281,11 @@ export default function Trends({ data, game }: Props) {
   }
   const cur = METRICS.find(m => m.key === metric)!
   const chartPoints: MonthPoint[] = win.map(m => ({ month: m, label: monthShort(m), value: valueOf(m, metric) }))
-  const curChange = change(metric)
+  const curChange = metric === 'profit' ? null : change(metric)
+  const winProfit = profit.filter(p => win.includes(p.t.slice(0, 7)))
+  const winNet = win.reduce((n, m) => n + (money.months.get(m)?.net ?? 0), 0)
+  /** Money is never split by table size (see above), so a picked size has to be told. */
+  const wholeGame = format !== 'all' && pools.length > 1 ? `Money is all your ${info.label.toLowerCase()}, whatever the table size.` : null
   const subtitle = [
     format === 'all' ? `All ${info.label.toLowerCase()}` : FORMATS[format].label,
     win.length ? `Monthly figures, ${monthLong(win[0])} – ${monthLong(win[win.length - 1])}` : null,
@@ -310,8 +345,8 @@ export default function Trends({ data, game }: Props) {
                 >
                   <span className="tr5-card-k">{m.label}</span>
                   <span className="tr5-card-v">
-                    {pct(v)}
-                    <small>{c ? pp(c.delta) : win.length > 1 ? 'one month so far' : ''}</small>
+                    {show(m.key, v)}
+                    <small>{m.key === 'profit' ? '' : c ? pp(c.delta) : win.length > 1 ? 'one month so far' : ''}</small>
                   </span>
                   <Sparkline values={win.map(mm => valueOf(mm, m.key))} />
                 </button>
@@ -323,23 +358,25 @@ export default function Trends({ data, game }: Props) {
             <section className="panel tr5-panel tr5-chartpanel">
               <div className="tr5-ph">
                 <h2>{cur.label}</h2>
+                {metric === 'profit' && winProfit.length > 0 && <span className="tr5-tag">{fmtMoney(winNet)} over these months</span>}
                 {curChange && (
                   <span className="tr5-tag">
                     {pp(curChange.delta)} since {monthShort(curChange.from)}
                   </span>
                 )}
               </div>
-              <MonthChart
-                points={chartPoints}
-                selected={selected}
-                onSelect={m => {
-                  setPicked(m)
-                  setScopeAll(false)
-                }}
-                fmt={v => `${Number.isInteger(v) ? v : v.toFixed(1)}%`}
-              />
+              {metric === 'profit' ? (
+                <MonthBars points={chartPoints} selected={selected} onSelect={pickMonth} fmt={short} tick={moneyTick} />
+              ) : (
+                <MonthChart
+                  points={chartPoints}
+                  selected={selected}
+                  onSelect={pickMonth}
+                  fmt={v => `${Number.isInteger(v) ? v : v.toFixed(1)}%`}
+                />
+              )}
               <p className="tr5-note">
-                Select a month to compare mistakes by street and stack depth.
+                Select a month to compare its money and its mistakes.
                 {analysing && <span className="muted"> {analysing} — graded figures fill in as it goes.</span>}
               </p>
             </section>
@@ -352,6 +389,27 @@ export default function Trends({ data, game }: Props) {
                 all={scopeAll}
                 onAll={setScopeAll}
               />
+            </section>
+
+            <section className="panel tr5-panel">
+              <div className="tr5-ph">
+                <h2>Running profit</h2>
+                {winProfit.length > 0 && <span className="tr5-tag">{fmtMoney(winProfit[winProfit.length - 1].cum)} in total</span>}
+              </div>
+              {winProfit.length ? (
+                <ProfitChart points={winProfit} height={250} months />
+              ) : (
+                <p className="muted">No results in these months yet.</p>
+              )}
+              <p className="tr5-note">
+                {game === 'cash' ? 'One step per session' : 'One step per tournament'}, counted from your very first one.
+                {wholeGame && ` ${wholeGame}`}
+                {noResult > 0 && ` ${noResult} ${noResult === 1 ? 'tournament has' : 'tournaments have'} no result in the files you sent, so ${noResult === 1 ? 'it is' : 'they are'} not in here.`}
+              </p>
+            </section>
+
+            <section className="panel tr5-panel">
+              <MoneyPanel months={money.months} month={selected} all={scopeAll} onAll={setScopeAll} cashOnly={game === 'cash'} />
             </section>
 
             <section className="panel tr5-panel">
@@ -377,10 +435,7 @@ export default function Trends({ data, game }: Props) {
                       role="row"
                       className={`tr5-row${m === selected ? ' on' : ''}`}
                       aria-pressed={m === selected}
-                      onClick={() => {
-                        setPicked(m)
-                        setScopeAll(false)
-                      }}
+                      onClick={() => pickMonth(m)}
                     >
                       <b role="cell">
                         {monthLong(m)}
@@ -388,7 +443,7 @@ export default function Trends({ data, game }: Props) {
                       </b>
                       {METRICS.map(k => (
                         <span key={k.key} role="cell" title={sampleOf(m, k.key)}>
-                          {pct(valueOf(m, k.key))}
+                          {show(k.key, valueOf(m, k.key))}
                         </span>
                       ))}
                     </button>
@@ -571,6 +626,67 @@ export default function Trends({ data, game }: Props) {
         )}
       </section>
     </div>
+  )
+}
+
+/** What the chosen month cost and paid, or every month together. */
+function MoneyPanel({
+  months,
+  month,
+  all,
+  onAll,
+  cashOnly,
+}: {
+  months: Map<string, MonthMoney>
+  month: string | null
+  all: boolean
+  onAll: (all: boolean) => void
+  cashOnly: boolean
+}) {
+  const picked = all ? [...months.values()] : month && months.has(month) ? [months.get(month)!] : []
+  const sum = (k: 'spent' | 'won' | 'bounties' | 'net' | 'entries') => picked.reduce((n, m) => n + m[k], 0)
+  const spent = sum('spent')
+  const net = sum('net')
+  const rows: [string, string][] = cashOnly
+    ? []
+    : [
+        ['Entries', sum('entries').toLocaleString('en')],
+        ['Buy-ins', cash(spent)],
+        ['Won', cash(sum('won'))],
+        ...(sum('bounties') > 0 ? ([['of which bounties', cash(sum('bounties'))]] as [string, string][]) : []),
+        ['Return on investment', spent > 0 ? `${((sum('won') - spent) / spent) * 100 < 0 ? '−' : '+'}${Math.abs(((sum('won') - spent) / spent) * 100).toFixed(1)}%` : '—'],
+      ]
+  return (
+    <>
+      <div className="tr5-ph">
+        <h2>Money</h2>
+        <span className="tr5-seg sm" role="group" aria-label="Which months">
+          {month && (
+            <button type="button" aria-pressed={!all} onClick={() => onAll(false)}>
+              {monthLong(month)}
+            </button>
+          )}
+          <button type="button" aria-pressed={all} onClick={() => onAll(true)}>
+            All months
+          </button>
+        </span>
+      </div>
+      {picked.length === 0 ? (
+        <p className="muted">No results for this month.</p>
+      ) : (
+        <>
+          <p className={`tr5-net ${net < 0 ? 'neg' : 'pos'}`}>{fmtMoney(net)}</p>
+          <dl className="tr5-dl">
+            {rows.map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+    </>
   )
 }
 

@@ -471,3 +471,48 @@ export function monthlyMoney(input: {
   for (const m of months.values()) m.roi = m.spent > 0 ? ((m.won - m.spent) / m.spent) * 100 : null
   return { months, undated }
 }
+
+export interface CashSession {
+  t: string
+  net: number
+  label: string
+  hands: number
+  table: string
+}
+
+/**
+ * The money line: every result in the order it was played, and the running total.
+ *
+ * One definition because two pages draw it (Report over everything, Trends over
+ * its months), and two that disagreed about the same euros would both be wrong.
+ * A tournament with no start date has no place on the line and is left off it.
+ */
+export function profitLine(input: {
+  tournaments: { started: string | null; net: number; name: string }[]
+  hands: { id: string; file: string; gameType: string; tableName?: string | null; timestamp: string }[]
+  /** Per hand; netChips is money at a cash table. */
+  stats: { id: string; netChips: number }[]
+}): { points: { t: string; cum: number; label: string }[]; cashSessions: CashSession[] } {
+  const events: { t: string; net: number; label: string }[] = []
+  for (const t of input.tournaments) if (t.started) events.push({ t: t.started, net: t.net, label: t.name })
+  // Cash: one event per session file.
+  const cash = new Map<string, CashSession>()
+  const statById = new Map(input.stats.map(s => [s.id, s]))
+  for (const h of input.hands) {
+    if (h.gameType !== 'cashgame') continue
+    const s = statById.get(h.id)
+    if (!s) continue
+    const cur = cash.get(h.file) ?? { t: h.timestamp, net: 0, label: `Cash · ${h.tableName}`, hands: 0, table: h.tableName ?? '—' }
+    cur.net += s.netChips
+    cur.hands++
+    cash.set(h.file, cur)
+  }
+  events.push(...cash.values())
+  events.sort((a, b) => a.t.localeCompare(b.t))
+  let cum = 0
+  const points = events.map(e => {
+    cum += e.net
+    return { t: e.t, cum: Math.round(cum * 100) / 100, label: e.label }
+  })
+  return { points, cashSessions: [...cash.values()] }
+}

@@ -11,7 +11,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import type { HistoryData, Hand } from '../lib/types'
 import type { Session } from '../lib/session'
 import { sessionStats, scoreFocus, type SessionStats, type FocusScore, type TournamentResult } from '../lib/sessionStats'
-import { useAnalysisCache, useCoachNotes } from '../lib/api'
+import { useAnalysisCache, useCoachNotes, useSolvesError, useVerdictsError } from '../lib/api'
 import { fmtMoney, fmtDate, money } from '../lib/format'
 import { navClick } from '../lib/nav'
 import { STAT } from '../lib/statNames'
@@ -23,7 +23,8 @@ import Coach from './Coach'
 import '../styles/coachchat.css'
 import '../styles/sessions.css'
 import '../styles/reports.css'
-import { Cards, Chevron, Dots, Panel, ReportHead, cap, ordinal } from './report/parts'
+import type { Verdict } from '../lib/solution'
+import { Cards, Chevron, Dots, Panel, Quality, ReportHead, cap, ordinal } from './report/parts'
 
 interface Props {
   /** Every hand: the "coming in" baseline is the hands before this night. */
@@ -39,6 +40,7 @@ interface Props {
   actions?: ReactNode
 }
 
+const LIST_TITLE: Record<Verdict, string> = { good: 'Good decisions', debatable: 'Close calls', mistake: 'Mistakes' }
 const n1 = (v: number) => (Math.round(v * 10) / 10).toFixed(1)
 const n2 = (v: number) => (Math.round(v * 100) / 100).toFixed(2)
 const signed = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`
@@ -104,12 +106,16 @@ export default function NightReport({ data, session: current, onOpenHand, hrefFo
       .sort((a, b) => a.start - b.start)
   }, [stats, current, data])
 
-  /** The night's close decisions, from the stored grades — corrections applied. */
-  const closeCalls = useMemo(() => {
+  /** Which of the night's decisions the list shows. The close ones, until he picks another in the ring's legend. */
+  const [grade, setGrade] = useState<Verdict>('debatable')
+  const verdictsError = useVerdictsError()
+  const solvesError = useSolvesError()
+  /** Those decisions, from the stored grades — corrections applied. */
+  const listed = useMemo(() => {
     const out: { hand: Hand; step: number; street: string; headline: string; label: string }[] = []
     for (const h of current.hands) {
       for (const d of reports[h.id]?.decisions ?? []) {
-        if (d.verdict !== 'debatable') continue
+        if (d.verdict !== grade) continue
         out.push({
           hand: h,
           step: d.step,
@@ -120,7 +126,7 @@ export default function NightReport({ data, session: current, onOpenHand, hrefFo
       }
     }
     return out.sort((a, b) => a.hand.timestamp.localeCompare(b.hand.timestamp))
-  }, [current, reports])
+  }, [current, reports, grade])
 
   const [pickedBar, setPickedBar] = useState(0)
 
@@ -351,20 +357,23 @@ export default function NightReport({ data, session: current, onOpenHand, hrefFo
         </div>
 
         <div className="rp5-pile">
-          {/* ——— close calls ——— */}
-          <Panel
-            className="rp5-scroll rp5-tall"
-            title="Close calls"
-            aside={
-              <span className="rp5-tag" title={`${stats.verdicts.good} good · ${stats.verdicts.debatable} close · ${stats.verdicts.mistake} mistakes`}>
-                {stats.verdicts.decisions} decisions
-              </span>
-            }
-          >
-            {closeCalls.length === 0 ? (
-              <p className="small muted">No close calls tonight{stats.verdicts.uncovered ? ` in the graded hands — ${stats.verdicts.uncovered} not analysed yet` : ''}.</p>
+          {/* ——— decision quality, the whole night together ——— */}
+          <Panel title="Decision quality" aside={<span className="small muted">{stats.play.hands} hands</span>}>
+            <Quality counts={stats.verdicts} picked={grade} onPick={setGrade} />
+            <div className="rp5-qnotes small muted">
+              {stats.verdicts.uncovered > 0 && <span>{stats.verdicts.uncovered} hands not analysed yet, so not counted.</span>}
+              {/* Not "nothing was changed": the changes could not be read. */}
+              {verdictsError && <span>Couldn't load your grade changes — these are the app's own grades.</span>}
+              {solvesError && <span>Couldn't load your solves — solved spots show the app's own grades.</span>}
+            </div>
+          </Panel>
+
+          {/* ——— the decisions of the grade picked above ——— */}
+          <Panel className="rp5-scroll rp5-tall" title={LIST_TITLE[grade]} aside={<span className="rp5-tag">{listed.length}</span>}>
+            {listed.length === 0 ? (
+              <p className="small muted">No {LIST_TITLE[grade].toLowerCase()} tonight{stats.verdicts.uncovered ? ` in the graded hands — ${stats.verdicts.uncovered} not analysed yet` : ''}.</p>
             ) : (
-              closeCalls.map(c => (
+              listed.map(c => (
                 <a key={`${c.hand.id}#${c.step}`} className="rp5-row" href={hrefForHand(c.hand.id, c.step)} onClick={navClick(() => onOpenHand(c.hand.id, c.step))}>
                   <Cards cards={c.hand.heroCards} />
                   <div>
@@ -378,11 +387,7 @@ export default function NightReport({ data, session: current, onOpenHand, hrefFo
               ))
             )}
             <p className="small muted rp5-note">
-              <span className="pos">{stats.verdicts.good} good</span> · {stats.verdicts.debatable} close ·{' '}
-              <span className="neg">
-                {stats.verdicts.mistake} {stats.verdicts.mistake === 1 ? 'mistake' : 'mistakes'}
-              </span>
-              {stats.verdicts.uncovered > 0 && <> · {stats.verdicts.uncovered} hands not analysed yet</>}. EV given up where the spot was solved:{' '}
+              EV given up where the spot was solved:{' '}
               <b>{n2(stats.verdicts.evLost)} bb</b> over {stats.verdicts.evGraded} decisions; every other grade is a chart opinion, not money.
               Each tournament's close calls can be reviewed one at a time from its report.
             </p>

@@ -5,6 +5,7 @@
 // not next to each other in his play. The selected month gets a dashed guide
 // and its value in a tag; clicking any month (point or column) selects it.
 import type { KeyboardEvent } from 'react'
+import { niceTicks } from '../ProfitChart'
 
 export interface MonthPoint {
   month: string
@@ -145,6 +146,84 @@ export default function MonthChart({ points, selected, onSelect, fmt }: ChartPro
           </text>
         </g>
       )}
+    </svg>
+  )
+}
+
+/**
+ * A month's result as a bar up or down from zero. Bars, not the line above: each
+ * month's money starts from nothing, so a slope between two of them says nothing.
+ */
+export function MonthBars({ points, selected, onSelect, fmt, tick }: ChartProps & { tick: (v: number) => string }) {
+  const vals = points.map(p => p.value).filter((v): v is number => v != null)
+  const top = Math.max(0, ...vals)
+  const bottom = Math.min(0, ...vals)
+  const room = (top - bottom || 1) * 0.14 // for the figure over the chosen bar
+  const hi = top + (top > 0 || bottom === 0 ? room : 0)
+  const lo = bottom - (bottom < 0 ? room : 0)
+  const left = PAD.l + 16
+  const iw = W - left - PAD.r
+  const ih = H - PAD.t - PAD.b
+  const colW = iw / Math.max(1, points.length)
+  const barW = Math.min(64, colW * 0.6)
+  const xOf = (i: number) => left + colW * (i + 0.5)
+  const yOf = (v: number) => PAD.t + ih - ((v - lo) / (hi - lo || 1)) * ih
+  const selIdx = points.findIndex(p => p.month === selected)
+
+  const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (selIdx < 0 || !step) return
+    e.preventDefault()
+    const next = points[Math.min(points.length - 1, Math.max(0, selIdx + step))]
+    if (next) onSelect(next.month)
+  }
+
+  return (
+    <svg
+      className="tr5-chart tr5-money"
+      viewBox={`0 0 ${W} ${H}`}
+      role="group"
+      aria-label="Result of each month — use the arrow keys to change month"
+      tabIndex={0}
+      onKeyDown={onKey}
+    >
+      {niceTicks(lo, hi, 4).map(t => (
+        <g key={t}>
+          <line x1={left} x2={W - PAD.r} y1={yOf(t)} y2={yOf(t)} className={t === 0 ? 'zero' : 'grid'} />
+          <text x={left - 12} y={yOf(t) + 5} textAnchor="end" className="tick">
+            {tick(t)}
+          </text>
+        </g>
+      ))}
+      {points.map((p, i) => {
+        const on = p.month === selected
+        const v = p.value
+        const y = v == null ? 0 : yOf(v)
+        return (
+          <g key={p.month} className="col" onClick={() => onSelect(p.month)}>
+            <title>{`${p.label}: ${v == null ? 'no result' : fmt(v)}`}</title>
+            <rect x={xOf(i) - colW / 2} y={0} width={colW} height={H} className="hit" />
+            {v != null && (
+              <rect
+                x={xOf(i) - barW / 2}
+                y={Math.min(y, yOf(0))}
+                width={barW}
+                height={Math.max(2, Math.abs(y - yOf(0)))}
+                rx={4}
+                className={`bar ${v < 0 ? 'down' : 'up'}${on ? ' sel' : ''}`}
+              />
+            )}
+            {on && v != null && (
+              <text x={xOf(i)} y={v < 0 ? y + 22 : y - 10} textAnchor="middle" className="val">
+                {fmt(v)}
+              </text>
+            )}
+            <text x={xOf(i)} y={H - 10} textAnchor="middle" className={on ? 'xl sel' : 'xl'}>
+              {p.label}
+            </text>
+          </g>
+        )
+      })}
     </svg>
   )
 }

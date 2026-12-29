@@ -115,6 +115,90 @@ export function GradePill({ verdict, changed }: { verdict: Verdict | null; chang
   )
 }
 
+/** The ring: good, close and mistakes as arcs of one circle, the count inside. */
+function QualityRing({ good, close, bad }: { good: number; close: number; bad: number }) {
+  const total = good + close + bad
+  const gap = total > 1 ? 1.2 : 0
+  const arcs: { len: number; color: string }[] = [
+    { len: total ? (good / total) * 100 : 0, color: 'var(--grade-good)' },
+    { len: total ? (close / total) * 100 : 0, color: 'var(--grade-close)' },
+    { len: total ? (bad / total) * 100 : 0, color: 'var(--grade-bad)' },
+  ]
+  let off = 0
+  return (
+    <div className="rp5-ring">
+      <svg viewBox="0 0 152 152" aria-hidden>
+        <circle cx="76" cy="76" r="65" fill="none" stroke="var(--panel)" strokeWidth="15" />
+        {arcs.map((a, i) => {
+          const el =
+            a.len > 0 ? (
+              <circle
+                key={i}
+                cx="76"
+                cy="76"
+                r="65"
+                fill="none"
+                stroke={a.color}
+                strokeWidth="15"
+                pathLength="100"
+                strokeDasharray={`${Math.max(0, a.len - gap)} 100`}
+                strokeDashoffset={-off}
+                transform="rotate(-90 76 76)"
+              />
+            ) : null
+          off += a.len
+          return el
+        })}
+      </svg>
+      <div>
+        <b>{total}</b>
+        <span>decision{total === 1 ? '' : 's'}</span>
+      </div>
+    </div>
+  )
+}
+
+/** How many decisions were good, close and mistakes. Picking one filters the list under it. */
+export function Quality({
+  counts,
+  picked,
+  onPick,
+}: {
+  counts: Record<Verdict, number>
+  picked: string
+  onPick: (v: Verdict) => void
+}) {
+  const total = counts.good + counts.debatable + counts.mistake
+  return (
+    <div className="rp5-quality">
+      <QualityRing good={counts.good} close={counts.debatable} bad={counts.mistake} />
+      <div className="rp5-grades">
+        {(
+          [
+            ['good', 'Good'],
+            ['debatable', 'Close'],
+            ['mistake', 'Mistakes'],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            className={`rp5-grade ${k}${picked === k ? ' on' : ''}`}
+            aria-pressed={picked === k}
+            onClick={() => onPick(k)}
+            title={`Show only the ${label.toLowerCase()} decisions below`}
+          >
+            <i aria-hidden />
+            {label}
+            <b>{counts[k]}</b>
+            <small>{total ? `${Math.round((counts[k] / total) * 100)}%` : '—'}</small>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function Chevron() {
   return (
     <svg className="rp5-chev" width="14" height="14" viewBox="0 0 16 16" aria-hidden>

@@ -30,15 +30,16 @@ import GradingTag from '../components/GradingTag'
 import { byPlayOrder, useGradedRows, type GradeKey, type Row } from './report/useGradedRows'
 import {
   Arrow,
+  cap,
   Cards,
   Chevron,
   Dots,
   GradePill,
+  ordinal,
   Panel,
+  Quality,
   ReportHead,
   StarButton,
-  cap,
-  ordinal,
   useStars,
 } from './report/parts'
 
@@ -228,7 +229,6 @@ export default function TournamentReport({
   )
 
   const closeCount = counts.debatable
-  const pct = (n: number) => (total ? `${Math.round((n / total) * 100)}%` : '—')
 
   return (
     <div className="rp5">
@@ -281,31 +281,7 @@ export default function TournamentReport({
 
         {/* ——— decision quality ——— */}
         <Panel title="Decision quality" className="rp5-top" aside={<span className="small muted">{data.hands.length} hands</span>}>
-          <div className="rp5-quality">
-            <QualityRing good={counts.good} close={counts.debatable} bad={counts.mistake} />
-            <div className="rp5-grades">
-              {(
-                [
-                  ['good', 'Good', counts.good],
-                  ['debatable', 'Close', counts.debatable],
-                  ['mistake', 'Mistakes', counts.mistake],
-                ] as const
-              ).map(([k, label, n]) => (
-                <button
-                  key={k}
-                  type="button"
-                  className={`rp5-grade ${k}${lens === k ? ' on' : ''}`}
-                  onClick={() => showLens(lens === k ? 'all' : k)}
-                  title={`Show only the ${label.toLowerCase()} decisions below`}
-                >
-                  <i aria-hidden />
-                  {label}
-                  <b>{n}</b>
-                  <small>{pct(n)}</small>
-                </button>
-              ))}
-            </div>
-          </div>
+          <Quality counts={counts} picked={lens} onPick={k => showLens(lens === k ? 'all' : k)} />
           <div className="rp5-qnotes small muted">
             {note && <span title="Precomputing on the server">{note}</span>}
             <GradingTag version={grading} files={gradeFiles} />
@@ -557,49 +533,6 @@ export default function TournamentReport({
               })}
           </Panel>
         </div>
-      </div>
-    </div>
-  )
-}
-
-/** The ring: good, close and mistakes as arcs of one circle, the count inside. */
-function QualityRing({ good, close, bad }: { good: number; close: number; bad: number }) {
-  const total = good + close + bad
-  const gap = total > 1 ? 1.2 : 0
-  const arcs: { len: number; color: string }[] = [
-    { len: total ? (good / total) * 100 : 0, color: 'var(--grade-good)' },
-    { len: total ? (close / total) * 100 : 0, color: 'var(--grade-close)' },
-    { len: total ? (bad / total) * 100 : 0, color: 'var(--grade-bad)' },
-  ]
-  let off = 0
-  return (
-    <div className="rp5-ring">
-      <svg viewBox="0 0 152 152" aria-hidden>
-        <circle cx="76" cy="76" r="65" fill="none" stroke="var(--panel)" strokeWidth="15" />
-        {arcs.map((a, i) => {
-          const el =
-            a.len > 0 ? (
-              <circle
-                key={i}
-                cx="76"
-                cy="76"
-                r="65"
-                fill="none"
-                stroke={a.color}
-                strokeWidth="15"
-                pathLength="100"
-                strokeDasharray={`${Math.max(0, a.len - gap)} 100`}
-                strokeDashoffset={-off}
-                transform="rotate(-90 76 76)"
-              />
-            ) : null
-          off += a.len
-          return el
-        })}
-      </svg>
-      <div>
-        <b>{total}</b>
-        <span>decision{total === 1 ? '' : 's'}</span>
       </div>
     </div>
   )

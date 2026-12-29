@@ -288,3 +288,26 @@ test('cash adds to net and has no ROI, since nothing was bought', () => {
   assert.equal(oct.spent, 0)
   assert.equal(oct.roi, null)
 })
+
+test('the money line runs in the order played, one step per result, and leaves out what has no date', async () => {
+  const { build } = await import('esbuild')
+  const { outputFiles } = await build({ entryPoints: ['src/lib/trends.ts'], bundle: true, write: false, format: 'esm' })
+  const { profitLine } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
+  const { points, cashSessions } = profitLine({
+    tournaments: [
+      { started: '2026-09-02T19:00:00.000Z', net: 12.35, name: 'B' },
+      { started: '2026-08-31T22:30:00.000Z', net: -5, name: 'A' },
+      { started: null, net: 100, name: 'undated' },
+    ],
+    hands: [
+      { id: 'c1', file: 'cash.txt', gameType: 'cashgame', tableName: 'Nice', timestamp: '2026-09-01T20:00:00.000Z' },
+      { id: 'c2', file: 'cash.txt', gameType: 'cashgame', tableName: 'Nice', timestamp: '2026-09-01T20:05:00.000Z' },
+      { id: 't1', file: 'a.txt', gameType: 'tournament', timestamp: '2026-08-31T22:31:00.000Z' },
+    ],
+    // A tournament hand's chips are not money and must never reach the line.
+    stats: [{ id: 'c1', netChips: 3 }, { id: 'c2', netChips: -1 }, { id: 't1', netChips: 9000 }],
+  })
+  assert.deepEqual(points.map(p => p.cum), [-5, -3, 9.35])
+  assert.equal(cashSessions.length, 1)
+  assert.equal(cashSessions[0].hands, 2)
+})

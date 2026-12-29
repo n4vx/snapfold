@@ -20,7 +20,8 @@ import { analysisNote, useAnalysisCache, useAnalysisStatus, useCoachNotes } from
 import { handCardById } from '../lib/handCard'
 import type { Position } from '../lib/gto'
 import { computeLuck, type LuckSummary } from '../lib/luck'
-import ProfitChart, { type ChartPoint } from '../components/ProfitChart'
+import ProfitChart from '../components/ProfitChart'
+import { profitLine } from '../lib/trends'
 import StatBand from '../components/StatBand'
 import { fmtMoney, fmtDate, fmtPct, money } from '../lib/format'
 import { navClick } from '../lib/nav'
@@ -179,37 +180,13 @@ export default function CareerReport({ data, game, onOpenHand, hrefForHand, onPi
    * mixes a €2 expresso into a tournament run is answering a different one.
    */
   const { points, tourneyNet, cashNet, itm, cashSessions } = useMemo(() => {
-    const events: { t: string; net: number; label: string }[] = []
-    for (const t of data.tournaments) {
-      if (t.started) events.push({ t: t.started, net: t.net, label: t.name })
-    }
-    // cash: one event per session file
-    const cashByFile = new Map<string, { t: string; net: number; label: string; hands: number; table: string }>()
-    const statById = new Map(allStats.map(s => [s.id, s]))
-    for (const h of data.hands) {
-      if (h.gameType !== 'cashgame') continue
-      const s = statById.get(h.id)
-      if (!s) continue
-      const cur =
-        cashByFile.get(h.file) ??
-        { t: h.timestamp, net: 0, label: `Cash · ${h.tableName}`, hands: 0, table: h.tableName ?? '—' }
-      cur.net += s.netChips // € for cash hands
-      cur.hands++
-      cashByFile.set(h.file, cur)
-    }
-    events.push(...cashByFile.values())
-    events.sort((a, b) => a.t.localeCompare(b.t))
-    let cum = 0
-    const points: ChartPoint[] = events.map(e => {
-      cum += e.net
-      return { t: e.t, cum: Math.round(cum * 100) / 100, label: e.label }
-    })
+    const { points, cashSessions: sessions } = profitLine({ tournaments: data.tournaments, hands: data.hands, stats: allStats })
     const tourneyNet = data.tournaments.reduce((s, t) => s + t.net, 0)
-    const cashNet = [...cashByFile.values()].reduce((s, c) => s + c.net, 0)
+    const cashNet = sessions.reduce((s, c) => s + c.net, 0)
     // Per entry: two goes at one tournament are two shots at the money.
     const cashed = runs.filter(({ e }) => e.winnings + e.bounty > 0).length
     const itm = runs.length ? (cashed / runs.length) * 100 : 0
-    const cashSessions = [...cashByFile.values()].sort((a, b) => b.t.localeCompare(a.t))
+    const cashSessions = [...sessions].sort((a, b) => b.t.localeCompare(a.t))
     return { points, tourneyNet, cashNet, itm, cashSessions }
   }, [data, runs, allStats])
 

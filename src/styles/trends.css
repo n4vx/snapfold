@@ -241,10 +241,10 @@
 .tr5-seg.sm { padding: 3px; border-radius: 9px; }
 .tr5-seg.sm button { padding: 4px 9px; font-size: 12px; }
 
-.tr5-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.tr5-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
 .tr5-card {
   position: relative; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: end;
-  text-align: left; cursor: pointer; padding: 18px 22px 18px;
+  text-align: left; cursor: pointer; padding: 18px;
   background: var(--surface-solid); border: 1px solid var(--border); border-radius: 14px; color: var(--ink);
   font-family: var(--font-body); transition: border-color 0.15s, background 0.15s;
 }
@@ -252,9 +252,9 @@
 .tr5-card.on { background: var(--active); border-color: var(--sel-outline); }
 .tr5-card-k { grid-column: 1 / -1; font-size: 14px; color: var(--ink-2); }
 .tr5-card.on .tr5-card-k { color: var(--gold); }
-.tr5-card-v { font-family: var(--font-display); font-size: 36px; font-weight: 720; letter-spacing: -0.03em; line-height: 1.15; white-space: nowrap; }
+.tr5-card-v { font-family: var(--font-display); font-size: 34px; font-weight: 720; letter-spacing: -0.03em; line-height: 1.15; white-space: nowrap; }
 .tr5-card-v small { margin-left: 8px; font-family: var(--font-body); font-size: 13px; font-weight: 500; color: var(--ink-2); letter-spacing: 0; }
-.tr5-spark { width: 90px; height: 44px; color: var(--ink-2); align-self: center; }
+.tr5-spark { width: 72px; height: 44px; color: var(--ink-2); align-self: center; }
 .tr5-card.on .tr5-spark { color: var(--gold); }
 
 .tr5-cols { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(300px, 0.9fr); gap: 20px; align-items: stretch; }
@@ -281,6 +281,21 @@
 .tr5-chart .tag { fill: var(--gold); }
 .tr5-chart .tagt { fill: var(--ink-on-accent); font-size: 15px; font-weight: 700; font-family: var(--font-body); }
 
+.tr5-money .zero { stroke: var(--ink-3); }
+.tr5-money .bar { opacity: 0.55; transition: opacity 0.15s; }
+.tr5-money .bar.up { fill: var(--money-up); }
+.tr5-money .bar.down { fill: var(--money-down); }
+.tr5-money .bar.sel, .tr5-money .col:hover .bar { opacity: 1; }
+.tr5-money .val { fill: var(--ink); font-size: 17px; font-weight: 700; font-family: var(--font-body); }
+
+.tr5-net { margin: 4px 0 14px; font-family: var(--font-display); font-size: 40px; font-weight: 720; letter-spacing: -0.03em; line-height: 1.1; }
+.tr5-net.pos { color: var(--pos); }
+.tr5-net.neg { color: var(--neg); }
+.tr5-dl { margin: 0; }
+.tr5-dl div { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--rule); font-size: 15px; }
+.tr5-dl dt { color: var(--ink-2); }
+.tr5-dl dd { margin: 0; font-weight: 650; color: var(--ink); }
+
 .tr5-bars { display: flex; flex-direction: column; gap: 20px; }
 .tr5-bar { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; }
 .tr5-bar .k { font-size: 15px; color: var(--ink); }
@@ -293,7 +308,7 @@
 
 .tr5-table { display: flex; flex-direction: column; }
 .tr5-row {
-  display: grid; grid-template-columns: minmax(120px, 1.4fr) repeat(4, minmax(56px, 1fr)); align-items: center;
+  display: grid; grid-template-columns: minmax(120px, 1.4fr) repeat(5, minmax(56px, 1fr)); align-items: center;
   min-height: 52px; padding: 0 10px; gap: 8px; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0;
   background: none; font-family: var(--font-body); font-size: 15px; color: var(--ink); text-align: right; cursor: pointer;
 }
@@ -310,7 +325,10 @@
 @media (prefers-reduced-motion: reduce) { .tr5-bar .track i { transition: none; } }
 
 @container (max-width: 1180px) {
-  .tr5-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* three, then two: five across no longer fits */
+  .tr5-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tr5-card { grid-column: span 2; }
+  .tr5-card:nth-child(n + 4) { grid-column: span 3; }
 }
 @container (max-width: 900px) {
   .tr5-cols { grid-template-columns: minmax(0, 1fr); }
@@ -319,14 +337,17 @@
   .tr5-head { flex-direction: column; }
   .tr5-head h1 { font-size: 32px; }
   .tr5-cards { gap: 10px; }
+  .tr5-card, .tr5-card:nth-child(n + 4) { grid-column: span 3; }
+  .tr5-card:last-child { grid-column: 1 / -1; }
   .tr5-card { padding: 14px; grid-template-columns: 1fr; }
   .tr5-card-v { font-size: 28px; }
   .tr5-spark { width: 100%; height: 34px; }
   .tr5 .tr5-panel { padding: 18px 14px; }
-  .tr5-row { font-size: 13px; grid-template-columns: minmax(84px, 1.3fr) repeat(4, minmax(40px, 1fr)); padding: 0 4px; }
+  .tr5-row { font-size: 13px; grid-template-columns: minmax(66px, 1.2fr) repeat(5, minmax(36px, 1fr)); gap: 4px; padding: 0 2px; }
   .tr5-th { font-size: 11px; }
   /* the chart is drawn 1000 units wide; on a phone that is ~0.38 scale */
   .tr5-chart .tick { font-size: 30px; }
   .tr5-chart .xl { font-size: 30px; }
   .tr5-chart .tagt { font-size: 26px; }
+  .tr5-money .val { font-size: 32px; }
 }
