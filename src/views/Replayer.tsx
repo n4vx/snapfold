@@ -41,6 +41,8 @@ interface Props {
    * game or tournament from it at all.
    */
   headerTools?: ReactNode
+  /** The poker room on screen, beside the way to the coach. */
+  headerRoom?: ReactNode
   data: HistoryData
   initialHandId: string | null
   initialStep?: number
@@ -111,6 +113,7 @@ function loadStars(): Set<string> {
 
 export default function Replayer({
   headerTools,
+  headerRoom,
   data,
   initialHandId,
   initialStep = 0,
@@ -623,6 +626,7 @@ export default function Replayer({
           <span className="k">Final result</span>
           <b className={net > 0 ? 'pos' : net < 0 ? 'neg' : 'muted'}>{resultText}</b>
         </span>
+        {headerRoom}
         {onCoachHand && (
           <button
             type="button"

@@ -95,6 +95,15 @@ export function GameMenu({
   )
 }
 
+/** Which poker room is on screen, top right. Shown when there are hands from more than one; opens the selector. */
+export function RoomTag({ name, onClick }: { name: string; onClick: () => void }) {
+  return (
+    <button type="button" className="pg-room" onClick={onClick} title={`Showing your ${name} hands. Click to change poker room.`}>
+      {name}
+    </button>
+  )
+}
+
 export interface ScopeSwitchProps {
   game: Game | null
   scope: string
@@ -177,6 +186,7 @@ export default function PageHeader({
   gameMenu,
   scopeSwitch,
   aside,
+  room,
   action,
   headRef,
 }: {
@@ -188,6 +198,8 @@ export default function PageHeader({
   scopeSwitch?: ScopeSwitchProps | null
   /** Quiet text before the action: who, how many hands. */
   aside?: ReactNode
+  /** The poker room on screen (RoomTag). */
+  room?: ReactNode
   action?: ReactNode
   headRef?: React.Ref<HTMLElement>
 }) {
@@ -211,6 +223,7 @@ export default function PageHeader({
       )}
       <div className="pg-right">
         {aside && <span className="pg-hero">{aside}</span>}
+        {room}
         {action}
       </div>
     </header>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { HistoryData } from './lib/types'
-import { handsBySite, onSite, pickSite, SITE_MONEY, siteOfHand, type Site } from './lib/site'
+import { handsBySite, onSite, pickSite, SITE_MONEY, SITE_NAME, SITES, siteOfHand, type Site } from './lib/site'
 import { savedSite, saveSite } from './components/siteChoice'
 import { showMoneyIn } from './lib/format'
 import { hrefFor, navClick, PANEL_HREF, panelIn, parseHash, screenKey, TABS, wantsCoachDock, type Panel, type Tab } from './lib/nav'
@@ -26,7 +26,7 @@ import { OPEN_COACH_SETTINGS, OPEN_HAND_MESSAGE } from './views/Coach'
 import { requestOpenSolve } from './lib/solveEvents'
 import CoachDock from './components/CoachDock'
 import { Drawer } from './components/Drawer'
-import PageHeader, { GameMenu } from './components/PageHeader'
+import PageHeader, { GameMenu, RoomTag } from './components/PageHeader'
 import Shortcuts from './components/Shortcuts'
 import { MotionConfig } from 'framer-motion'
 import { applyReduceMotion, onReduceMotion, savedHome, savedReduceMotion } from './components/appearance'
@@ -893,6 +893,17 @@ export default function App() {
     openCoach(report ?? current ?? coachScopeForButton())
   }
 
+  const roomTag =
+    SITES.filter(s => siteHands[s]).length > 1 ? (
+      <RoomTag
+        name={SITE_NAME[site]}
+        onClick={() => {
+          setPanel('settings')
+          window.scrollTo(0, 0) // the selector is at the top
+        }}
+      />
+    ) : null
+
   /** The game crumb, on the pages that follow the game switch. */
   const gameCrumb =
     game && !panel && (tab === 'report' || tab === 'trends' || tab === 'lessons')
@@ -963,6 +974,7 @@ export default function App() {
                 {tab === 'report' && <> · {scopedData.hands.length} hands</>}
               </>
             }
+            room={roomTag}
             action={
               <button
                 className="pg-ask"
@@ -1049,6 +1061,7 @@ export default function App() {
               // tournament (scopeOfHand), and he found it useless on this page.
               game ? <GameMenu game={game} tally={gameTally} onChange={chooseGame} /> : null
             }
+            headerRoom={roomTag}
             data={scopedData}
             allHands={data.hands}
             initialHandId={focus?.id ?? null}
