@@ -163,6 +163,13 @@ export default function Front({ onIn }: { onIn: () => void }) {
     login.current?.showModal()
   }
 
+  // /join sends people back here to sign up, as /?access.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('access')) {
+      document.getElementById('access')?.scrollIntoView({ block: 'start' })
+    }
+  }, [])
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="fr">
@@ -263,7 +270,14 @@ export default function Front({ onIn }: { onIn: () => void }) {
               <h2>Which hand would you check first?</h2>
               <p>Works with any poker site that saves your hands on your computer.</p>
             </div>
-            <RequestAccess />
+            <div>
+              <RequestAccess />
+              <div className="fr-noroom">
+                <h3>Don’t play online yet?</h3>
+                <p>Snapfold needs hands you’ve played online. Start with the poker room we recommend.</p>
+                <a className="fr-btn line" href="/join">See where to play</a>
+              </div>
+            </div>
           </section>
         </main>
 

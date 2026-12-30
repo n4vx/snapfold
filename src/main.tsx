@@ -21,6 +21,10 @@ const Admin = React.lazy(() => import('./views/Admin'))
 const isAdmin =
   window.location.hostname.startsWith('admin.') || window.location.pathname.replace(/\/+$/, '') === '/admin'
 
+// The public page of poker rooms (views/Join.tsx). It needs neither the app nor the server.
+const Join = React.lazy(() => import('./views/Join'))
+const isJoin = window.location.pathname.replace(/\/+$/, '') === '/join'
+
 // The popped-out coach is decided here rather than inside App, so its window
 // never loads the hand history, never mounts the top bar, and never runs the
 // URL-syncing effects that would fight with the main window's address bar. It
@@ -32,6 +36,10 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     {isAdmin ? (
       <React.Suspense fallback={null}>
         <Admin />
+      </React.Suspense>
+    ) : isJoin ? (
+      <React.Suspense fallback={null}>
+        <Join />
       </React.Suspense>
     ) : isPopout() ? (
       <CoachPopout />

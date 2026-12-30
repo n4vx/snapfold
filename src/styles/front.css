@@ -111,7 +111,7 @@
 .fr-bs p { color: var(--ink-on-accent); font-size: clamp(18px, 1.6vw, 24px); line-height: 1.4; }
 
 .fr-access {
-  display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px clamp(32px, 7vw, 128px); align-items: end;
+  display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px clamp(32px, 7vw, 128px); align-items: start;
   padding: var(--gap) var(--pad);
 }
 .fr-access h2 + p { margin-top: 24px; }
@@ -126,6 +126,13 @@
 .fr p.fr-error { color: var(--neg); font-size: 16px; }
 .fr p.fr-sent { font: 700 clamp(26px, 2.6vw, 38px)/1.2 var(--font-display); letter-spacing: -0.03em; color: var(--ink); overflow-wrap: anywhere; }
 .fr-sent span { color: var(--ink-2); }
+
+/* For someone with no hands to bring: the way to /join. */
+.fr-noroom { margin-top: clamp(36px, 4vw, 60px); padding-top: 26px; border-top: 1px solid var(--border-strong); max-width: 34em; }
+.fr h3 { font: 700 clamp(24px, 2vw, 32px)/1.1 var(--font-display); letter-spacing: -0.03em; color: var(--ink); }
+.fr .fr-access .fr-noroom p { margin: 10px 0 20px; }
+.fr-btn.line { background: transparent; color: var(--gold); box-shadow: inset 0 0 0 1.5px var(--gold); }
+.fr-btn.line:hover { background: var(--gold); color: var(--ink-on-accent); }
 
 .fr-foot {
   display: flex; align-items: center; gap: 12px 28px; flex-wrap: wrap;

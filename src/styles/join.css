@@ -1,0 +1,23 @@
+/* The /join page (views/Join.tsx). It uses front.css for everything it shares with the website. */
+
+a.fr-mark { text-decoration: none; }
+.jn-hero { padding: clamp(28px, 5vw, 76px) var(--pad) 0; }
+.fr .jn-hero h1 { font-size: clamp(50px, 8.4vw, 140px); line-height: 0.9; }
+.jn-hero p { margin-top: 28px; font-size: clamp(19px, 1.6vw, 26px); line-height: 1.38; }
+.jn-rooms { list-style: none; margin: clamp(44px, 5vw, 76px) 0 0; padding: 0 var(--pad); }
+.jn-room { display: grid; grid-template-columns: 1.05fr 1.2fr 200px; gap: 18px clamp(24px, 5vw, 90px); align-items: center; padding: clamp(28px, 3.4vw, 52px) 0; border-top: 1px solid var(--border-strong); }
+.jn-room[hidden] { display: none; }
+.fr .jn-room h2 { font-size: clamp(42px, 5.4vw, 84px); }
+.jn-room .fr-btn { justify-self: end; }
+.jn-room .jn-what { color: var(--ink); font-weight: 700; }
+.jn-room p + p { margin-top: 6px; }
+.fr .jn-paid { margin: 0 var(--pad); padding: 24px 0 0; border-top: 1px solid var(--border-strong); max-width: none; }
+.jn-next { margin-top: var(--gap); background: var(--gold); padding: clamp(56px, 7vw, 110px) var(--pad); display: grid; grid-template-columns: 1.2fr 1fr; gap: 30px clamp(32px, 7vw, 128px); align-items: end; }
+.fr .jn-next :is(h2, p) { color: var(--ink-on-accent); }
+.jn-next .fr-btn { margin-top: 24px; background: var(--ink-on-accent); color: var(--gold-bright); }
+.fr .jn-safe { padding: 34px var(--pad); max-width: 60em; font-size: 16px; }
+.jn-safe a { color: inherit; }
+@media (max-width: 860px) {
+  .jn-room, .jn-next { grid-template-columns: minmax(0, 1fr); }
+  .jn-room .fr-btn { justify-self: start; }
+}
