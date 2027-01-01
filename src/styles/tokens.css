@@ -1,0 +1,118 @@
+/* Snapfold — Space KO tokens. Prefix tk-.
+   The coins keep their own colours whatever the hue, like the grades do: they
+   are the ones on the table at Winamax, and the colour is how a level is known.
+   Levels 1-5 have a silver rim, 6-10 a gold one, and the four legendary ones
+   are violet. Everything around them follows the theme. */
+
+.tk-coin {
+  --face: #2f7fe0;
+  --rim: #c9cfdb;
+  --rim-dark: #8189a0;
+  position: relative; flex: none; display: grid; place-items: center;
+  width: 58px; height: 58px; border-radius: 50%;
+  background: repeating-conic-gradient(from -9deg, var(--rim) 0 18deg, var(--rim-dark) 18deg 36deg);
+  box-shadow: 0 3px 8px #0005, inset 0 1px 1px #fff8, inset 0 -2px 3px #0006;
+}
+.tk-coin::before {
+  content: ''; position: absolute; inset: 7px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 26%, color-mix(in srgb, var(--face) 62%, #fff), var(--face) 48%, color-mix(in srgb, var(--face) 62%, #000));
+  box-shadow: 0 0 0 1.5px #0006, inset 0 1px 2px #fff6;
+}
+.tk-coin b {
+  position: relative; color: #fff; font-family: var(--font-display); font-size: 17px; font-weight: 780;
+  letter-spacing: -0.04em; line-height: 1; text-shadow: 0 1px 2px #000a;
+}
+.tk-coin b.long { font-size: 14px; }
+.tk-coin.sm { width: 46px; height: 46px; }
+.tk-coin.sm::before { inset: 5px; }
+.tk-coin.sm b { font-size: 14px; }
+.tk-coin.sm b.long { font-size: 12px; }
+
+.tk-coin.l2, .tk-coin.l7 { --face: #d9851b; }
+.tk-coin.l3, .tk-coin.l8 { --face: #3fa51f; }
+.tk-coin.l4, .tk-coin.l9 { --face: #cf2b25; }
+.tk-coin.l5, .tk-coin.l10 { --face: #a62be0; }
+.tk-coin:is(.l6, .l7, .l8, .l9, .l10) { --rim: #f0c869; --rim-dark: #a8772a; }
+.tk-coin:is(.l11, .l12, .l13, .l14) { --face: #1b8fb8; --rim: #b45bf0; --rim-dark: #6a1fb0; }
+
+/* a good draw is found before it is read */
+.tk-coin.lit { box-shadow: 0 3px 8px #0005, inset 0 1px 1px #fff8, inset 0 -2px 3px #0006, 0 0 0 3px color-mix(in srgb, var(--gold) 55%, transparent); }
+.tk-coin.jackpot { box-shadow: 0 3px 8px #0005, inset 0 1px 1px #fff8, 0 0 0 3px #ffd76a, 0 0 22px 4px #ffd76a88; }
+
+/* ——— one tournament, or one night ——— */
+.rp5-tokens { grid-column: 1 / -1; }
+.tk-strip { display: flex; align-items: center; gap: 28px; }
+.tk-runs { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.tk-run + .tk-run { border-top: 1px solid var(--rule); padding-top: 14px; }
+.tk-name { display: block; margin-bottom: 8px; font-size: 13.5px; font-weight: 620; color: var(--ink-2); }
+.tk-coins { display: flex; flex-wrap: wrap; gap: 8px 6px; margin-left: -8px; }
+.tk-item {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 78px; padding: 8px 8px 7px;
+  border-radius: 12px; color: var(--ink); text-decoration: none; transition: background 0.15s;
+}
+.tk-item:hover { background: var(--surface-2); }
+.tk-item .tk-coin { transition: transform 0.15s; }
+.tk-item:hover .tk-coin { transform: translateY(-2px); }
+.tk-item > b { margin-top: 5px; font-size: 14.5px; font-weight: 680; }
+.tk-item small { font-size: 12px; color: var(--ink-3); }
+.tk-sum { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding-left: 28px; border-left: 1px solid var(--border); text-align: right; }
+.tk-sum strong { font-family: var(--font-display); font-size: 32px; font-weight: 740; letter-spacing: -0.035em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.tk-sum > span { font-size: 13px; color: var(--ink-2); }
+.tk-sum .tk-gap { margin-top: 6px; font-weight: 620; }
+.tk-gap.pos { color: var(--pos) !important; }
+.tk-gap.neg { color: var(--neg) !important; }
+
+/* a night: the tournament's name beside its coins, the total along the bottom */
+.tk-strip.many { flex-direction: column; align-items: stretch; gap: 14px; }
+.tk-strip.many .tk-runs { gap: 6px; }
+.tk-strip.many .tk-run { display: grid; grid-template-columns: minmax(110px, 190px) minmax(0, 1fr); align-items: center; gap: 16px; }
+.tk-strip.many .tk-run + .tk-run { padding-top: 6px; }
+.tk-strip.many .tk-name { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.tk-strip.many .tk-coins { margin-left: 0; gap: 4px; }
+.tk-strip.many .tk-item { min-width: 66px; padding: 6px 4px; }
+.tk-strip.many .tk-sum { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 14px 0 0; border-left: 0; border-top: 1px solid var(--border); text-align: left; }
+.tk-strip.many .tk-gap { margin: 0 0 0 auto; }
+
+/* ——— Trends ——— */
+.tk-head { display: flex; align-items: center; gap: 22px; margin-bottom: 14px; }
+.tk-head .tr5-net { margin: 0; white-space: nowrap; }
+.tk-head p:last-child { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); max-width: 62ch; }
+.tk-head b { color: var(--ink); font-weight: 650; }
+
+.tk-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.tk-pick {
+  display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid var(--border); color: var(--ink); text-decoration: none; transition: border-color 0.15s;
+}
+.tk-pick:hover { border-color: var(--sel-outline); }
+.tk-pick > span:last-child { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tk-pick b { font-size: 14.5px; font-weight: 660; }
+.tk-pick small { font-size: 12.5px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tk-row {
+  display: grid; grid-template-columns: 1.1fr 1fr 1fr 1fr; align-items: baseline; gap: 8px;
+  padding: 11px 0 12px; border-top: 1px solid var(--rule); font-size: 15px; text-align: right;
+}
+.tk-row > :first-child { text-align: left; }
+.tk-row > span { color: var(--ink-2); }
+.tk-row > b, .tk-row > strong { font-family: var(--font-display); font-size: 19px; font-weight: 720; letter-spacing: -0.02em; color: var(--ink); }
+.tk-row.none > b, .tk-row.none > strong { color: var(--ink-3); }
+.tk-th { border-top: 0; padding: 0 0 8px; font-size: 13px; }
+.tk-row > .tk-track { grid-column: 1 / -1; position: relative; height: 6px; border-radius: 4px; background: var(--rule); }
+.tk-track i { display: block; height: 100%; border-radius: inherit; background: var(--gold); }
+.tk-track em { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
+
+@container (max-width: 760px) {
+  .tk-strip { flex-direction: column; align-items: stretch; gap: 14px; }
+  .tk-sum { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--border); text-align: left; }
+  .tk-sum strong { font-size: 26px; }
+  .tk-sum .tk-gap { margin: 0 0 0 auto; }
+  .tk-item { min-width: 70px; padding: 6px 4px; }
+  .tk-strip.many .tk-run { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .tk-strip.many .tk-run + .tk-run { padding-top: 10px; }
+}
+@container (max-width: 620px) {
+  .tk-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .tk-picks { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .tk-item, .tk-item .tk-coin { transition: none; } .tk-item:hover .tk-coin { transform: none; } }

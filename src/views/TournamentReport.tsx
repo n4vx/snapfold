@@ -27,6 +27,8 @@ import StatDelta, { THIN_HANDS } from '../components/StatDelta'
 import { playVsBaseline } from '../lib/sessionStats'
 import { summaryEntryFor, type TournamentEntry } from '../lib/tournamentEntry'
 import GradingTag from '../components/GradingTag'
+import { TokenStrip } from '../components/SpaceTokens'
+import { spaceRun } from '../lib/spaceTokens'
 import { byPlayOrder, useGradedRows, type GradeKey, type Row } from './report/useGradedRows'
 import {
   Arrow,
@@ -128,6 +130,9 @@ export default function TournamentReport({
   const run = summaryEntryFor(tourney, entry?.life ?? 1)
   const title =
     entry && entry.of > 1 ? entry.label : tourney ? tourney.name : data.hands[0]?.tournamentName ?? data.hands[0]?.tableName ?? 'Session review'
+  /** The Space KO tokens of this buy-in. Null for any other tournament. */
+  const space = useMemo(() => (entry ? spaceRun(entry, tourney, hero) : null), [entry, tourney, hero])
+  const hasTokens = space != null && space.tokens.length + space.unread > 0
   const first = ordered[0]
   const last = ordered[ordered.length - 1]
   const total = counts.good + counts.debatable + counts.mistake
@@ -222,6 +227,7 @@ export default function TournamentReport({
         !isCash && run ? `${money(run.buyInTotal)} buy-in` : null,
         !isCash && !run ? (first?.site === 'coinpoker' ? 'result not in CoinPoker’s file' : 'no summary for this entry yet') : null,
         first ? `${first.maxSeats}-max` : null,
+        space && !hasTokens ? 'no tokens won' : null,
         first && last ? `Hands #${first.index + 1}–${last.index + 1}` : null,
         entry && entry.of > 1 ? `entry ${entry.life} of ${entry.of} — the other ${entry.of === 2 ? 'run is' : 'runs are'} scored separately` : null,
       ]}
@@ -309,6 +315,13 @@ export default function TournamentReport({
             </a>
           )}
         </Panel>
+
+        {/* ——— Space KO tokens ——— */}
+        {space && hasTokens && (
+          <Panel title="Tokens" className="rp5-tokens" aside={<span className="rp5-tag">{space.tokens.length + space.unread} won</span>}>
+            <TokenStrip runs={[space]} onOpenHand={onOpenHand} hrefForHand={hrefForHand} />
+          </Panel>
+        )}
 
         {/* ——— hands / decisions / all-ins ——— */}
         <Panel className="rp5-list">

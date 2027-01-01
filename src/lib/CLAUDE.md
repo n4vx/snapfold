@@ -120,6 +120,10 @@ Two things about it that are easy to get wrong:
 
 ## The quiet ones
 
+- `spaceTokens.ts` — Winamax Space KO: which multiplier each knockout drew, read back
+  from how much hero's own bounty grew. The history never states it; what does not
+  add up is counted as unread. The buy-in split tells a Space KO from an ordinary
+  knockout, the name does not.
 - `measurements.ts` — what counts as a figure the coach may not write down.
 - `verdictOverride.ts` — verdicts the coach changed with his agreement, applied
   on read (never stored in the analysis, which is recomputed). Counts follow the

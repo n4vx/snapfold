@@ -19,6 +19,8 @@ import { gameOf } from '../lib/gameFormat'
 import { entriesIn } from '../lib/tournamentEntry'
 import { resolveAmounts } from '../lib/adviceText'
 import StatDelta, { THIN_HANDS } from '../components/StatDelta'
+import { TokenStrip } from '../components/SpaceTokens'
+import { spaceRuns } from '../lib/spaceTokens'
 import Coach from './Coach'
 import '../styles/coachchat.css'
 import '../styles/sessions.css'
@@ -105,6 +107,21 @@ export default function NightReport({ data, session: current, onOpenHand, hrefFo
       .filter((b): b is Bar => b != null)
       .sort((a, b) => a.start - b.start)
   }, [stats, current, data])
+
+  /**
+   * The night's Space KO tokens. Read over each whole tournament, then cut to
+   * the night: a knockout is read from the hand after it, which can fall on the
+   * other side of the cut.
+   */
+  const spaces = useMemo(() => {
+    if (!current) return []
+    const inNight = new Set(current.hands.map(h => h.id))
+    const files = new Set(current.files)
+    return spaceRuns(data.hands.filter(h => files.has(h.file)), data.tournaments, data.heroNames)
+      .map(r => ({ ...r, tokens: r.tokens.filter(t => inNight.has(t.handId)) }))
+      .filter(r => r.tokens.length || r.unread)
+  }, [current, data])
+  const tokensWon = spaces.reduce((n, r) => n + r.tokens.length + r.unread, 0)
 
   /** Which of the night's decisions the list shows. The close ones, until he picks another in the ring's legend. */
   const [grade, setGrade] = useState<Verdict>('debatable')
@@ -258,6 +275,13 @@ export default function NightReport({ data, session: current, onOpenHand, hrefFo
                   </div>
                 )}
               </div>
+            </Panel>
+          )}
+
+          {/* ——— Space KO tokens ——— */}
+          {tokensWon > 0 && (
+            <Panel title="Tokens" aside={<span className="rp5-tag">{tokensWon} won</span>}>
+              <TokenStrip runs={spaces} onOpenHand={id => onOpenHand(id, 0)} hrefForHand={id => hrefForHand(id, 0)} />
             </Panel>
           )}
 

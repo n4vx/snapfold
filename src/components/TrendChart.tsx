@@ -95,7 +95,8 @@ export default function TrendChart({
      * quantity that cannot exist, which makes a reader distrust the two labels
      * either side of it as well.
      */
-    const clampPct = (v: number) => (unit === '%' ? Math.max(0, Math.min(100, v)) : v)
+    const clampPct = (v: number) =>
+      unit === '%' ? Math.max(0, Math.min(100, v)) : lo >= 0 && unit === '€' ? Math.max(0, v) : v
     const nice = niceDomain(clampPct(lo - pad), clampPct(hi + pad))
     const [y0, y1] = domain ?? [nice.lo, nice.hi]
 

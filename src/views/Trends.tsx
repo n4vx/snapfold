@@ -45,6 +45,8 @@ import {
 } from '../lib/mistakeBreakdown'
 import HandGrid from '../components/HandGrid'
 import MonthTable from '../components/MonthTable'
+import { TokenLuckPanels } from '../components/SpaceTokens'
+import { spaceRuns } from '../lib/spaceTokens'
 import { fmtDate, fmtMoney, money as cash, moneySign } from '../lib/format'
 import { STAT } from '../lib/statNames'
 import '../styles/trends.css'
@@ -54,6 +56,8 @@ interface Props {
   /** The whole game, never a narrowed scope: a trend needs the whole run. */
   data: HistoryData
   game: Game | null
+  onOpenHand: (id: string) => void
+  hrefForHand: (id: string) => string
 }
 
 /** The four the trend charts draw, in reading order. */
@@ -84,7 +88,7 @@ const moneyTick = (v: number) => `${v < 0 ? '−' : ''}${moneySign() === '$' ? `
 const show = (k: Metric, v: number | null) => (k !== 'profit' ? pct(v) : v == null ? '—' : short(v))
 const pp = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v))} pp`
 
-export default function Trends({ data, game }: Props) {
+export default function Trends({ data, game, onOpenHand, hrefForHand }: Props) {
   const info = GAMES[game ?? 'mtt']
   const hero = data.heroNames
 
@@ -234,6 +238,9 @@ export default function Trends({ data, game }: Props) {
     const known = new Set(data.tournaments.map(t => t.file.replace(/_summary\.txt$/, '.txt')))
     return new Set(data.hands.filter(h => h.gameType === 'tournament' && !known.has(h.file)).map(h => h.file)).size
   }, [data])
+
+  /** Space KO tokens: like the money, every one of them whatever table size is picked. */
+  const spaces = useMemo(() => spaceRuns(data.hands, data.tournaments, hero), [data, hero])
 
   const tooFew = trend.points.length === 0
 
@@ -464,6 +471,9 @@ export default function Trends({ data, game }: Props) {
                 onAll={setScopeAll}
               />
             </section>
+
+            {/* Draws nothing for anyone who has never won one. */}
+            <TokenLuckPanels runs={spaces} onOpenHand={onOpenHand} hrefForHand={hrefForHand} />
           </div>
         </>
       )}

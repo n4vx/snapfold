@@ -1078,7 +1078,7 @@ export default function App() {
         {!panel && tab === 'trends' && (
           // `gameData`, not `scopedData`: a trend needs the whole run. Narrowed
           // to one tournament there is no trend, only that tournament.
-          <Trends data={gameData} game={game} />
+          <Trends data={gameData} game={game} onOpenHand={openHandAnywhere} hrefForHand={hrefForHandAnywhere} />
         )}
         {!panel && tab === 'replayer' && (
           <Replayer
